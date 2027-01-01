@@ -22,7 +22,7 @@ test('failed collection shows a recoverable error with Retry, not an empty state
     return route.fulfill({status: 502, contentType: 'text/html', body: '<html>Bad gateway</html>'});
   });
   await page.goto('/');
-  const alert = page.getByRole('alert').filter({hasText: 'Notes unavailable'});
+  const alert = page.getByRole('alert').filter({hasText: 'Could not load notes'});
   await expect(alert).toBeVisible();
   await expect(alert).toContainText('unreadable response (502)');
   await expect(page.getByText('No notes yet')).toHaveCount(0);
@@ -94,7 +94,7 @@ test('a cross-origin link in the API is rejected before any request leaves the a
     {rel: 'unfiled', href: '/api/v1/search?scope=unfiled', method: 'GET'},
   ]}}));
   await page.goto('/');
-  await expect(page.getByRole('alert').filter({hasText: 'Notes unavailable'})).toContainText('Untrusted API link.');
+  await expect(page.getByRole('alert').filter({hasText: 'Could not load notes'})).toContainText('Untrusted API link.');
   expect(external).toEqual([]);
 });
 
@@ -106,7 +106,7 @@ test('a gateway error while refreshing keeps the open editor intact', async ({pa
   await page.getByLabel('Markdown', {exact: true}).fill('unsaved keep me');
   await page.route(/\/api\/v1\/search(\?.*)?$/, route => route.fulfill({status: 503, contentType: 'text/plain', body: 'down'}));
   await page.getByRole('button', {name: 'Refresh', exact: true}).click();
-  await expect(page.getByRole('alert').filter({hasText: 'Notes unavailable'})).toContainText('unreadable response (503)');
+  await expect(page.getByRole('alert').filter({hasText: 'Could not load notes'})).toContainText('unreadable response (503)');
   await expect(page.getByLabel('Markdown', {exact: true})).toHaveValue('unsaved keep me');
   await expect(titleField(page)).toHaveValue(title);
 });
