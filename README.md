@@ -10,6 +10,7 @@ Start with the [product definition and nine main flows](docs/README.md). Detaile
 - [Organizing, finding and deleting notes](docs/organizing-notes.md)
 - [Integrations through the REST API](docs/integrations.md)
 - [Self-hosting and SQLite persistence](docs/self-hosting.md)
+- [Operator deployment guide (not yet qualified)](docs/deployment.md)
 
 ## First-version scope
 
@@ -29,7 +30,7 @@ Ideas and contributions are welcome through repository issues and pull requests.
 
 ## License
 
-No license has been selected yet.
+This project is licensed under the [MIT License](LICENSE).
 
 ## Engineering and implementation backlog
 

@@ -1,0 +1,16 @@
+# Keep the build context minimal and free of local data, secrets and caches.
+.git
+.github
+.claude
+.data
+.venv
+**/__pycache__
+**/*.pyc
+**/node_modules
+web/dist
+web/test-results
+web/playwright-report
+docs
+deploy
+tests
+**/.env
