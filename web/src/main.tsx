@@ -17,6 +17,8 @@ function App() {
   const [listError, setListError] = useState('');
   const [listBusy, setListBusy] = useState(false);
   const listEpoch = useRef(0);
+  // The rendered list, so reloads can keep the position the user had reached through Load more.
+  const pageRef = useRef<Page<Summary>>(undefined); pageRef.current = page;
   const [editor, reactSetEditor] = useState<Editor>();
   const editorRef = useRef<Editor | undefined>(undefined);
   const setEditor = (value: Editor | undefined) => {editorRef.current = value; reactSetEditor(value);};
@@ -64,19 +66,36 @@ function App() {
     if (v.kind === 'search' && v.query) return '/?q=' + encodeURIComponent(v.query);
     return '/';
   }
-  async function loadList(v = viewRef.current, r = root, next?: Link) {
+  async function loadList(v = viewRef.current, r = root, next?: Link, keep = 0) {
     if (!r) return;
     const epoch = ++listEpoch.current;
     setListBusy(true); setListError('');
     if (!next) setPage(undefined);
     try {
-      const result = await request<Page<Summary>>(next || viewLink(v, r));
-      if (!Array.isArray(result.body.items) || result.body.items.some(n => typeof n.title !== 'string' || typeof n.id !== 'string')) throw new Error('Invalid note collection.');
+      const collection = (body: Page<Summary>) => {
+        if (!Array.isArray(body.items) || body.items.some(n => typeof n.title !== 'string' || typeof n.id !== 'string')) throw new Error('Invalid note collection.');
+        return body.items;
+      };
+      let result = await request<Page<Summary>>(next || viewLink(v, r));
+      let items = collection(result.body);
+      // Restore a position reached through Load more: follow further pages until the earlier count is loaded again.
+      while (epoch === listEpoch.current && items.length < keep && result.body.links.some(l => l.rel === 'next')) {
+        result = await request<Page<Summary>>(follow(result.body, 'next', result.url));
+        items = [...items, ...collection(result.body)];
+      }
       if (epoch !== listEpoch.current) return;
-      setPage(previous => next && previous ? {...result.body, items: [...new Map([...previous.items, ...result.body.items].map(n => [n.id, n])).values()]} : result.body);
+      const body = result.body;
+      setPage(previous => {
+        const merged = next && previous ? [...previous.items, ...items] : items;
+        return {...body, items: [...new Map(merged.map(n => [n.id, n])).values()]};
+      });
     } catch (e) {if (epoch === listEpoch.current) setListError((e as Error).message);}
     finally {if (epoch === listEpoch.current) setListBusy(false);}
   }
+  // Reloads that return to the same list (after a note, save, move or delete) keep the loaded position.
+  function loadedCount() {return pageRef.current?.items.length ?? 0;}
+  function reloadList() {void loadList(viewRef.current, root, undefined, loadedCount());}
+  function sameView(a: View, b: View) {return a.kind === b.kind && a.folder?.id === b.folder?.id && (a.query ?? '') === (b.query ?? '');}
   function route(path: string, replace = false) {
     if (replace) history.replaceState({view: viewRef.current, i: index.current}, '', path);
     else {index.current += 1; history.pushState({view: viewRef.current, i: index.current}, '', path);}
@@ -152,11 +171,12 @@ function App() {
       const target = location.pathname + location.search;
       const targetView: View = event.state?.view || {kind: 'all'};
       const apply = () => {
+        const keep = sameView(viewRef.current, targetView) ? loadedCount() : 0;
         index.current = to;
         routeRef.current = target;
         setView(targetView); viewRef.current = targetView; setQuery(targetView.kind === 'search' ? targetView.query! : '');
         setLoadError(''); ++loadingEpoch.current; setEditor(undefined);
-        void loadList(targetView);
+        void loadList(targetView, undefined, undefined, keep);
         const id = /^\/notes\/([a-zA-Z0-9_-]+)$/.exec(target)?.[1];
         if (id && root) void openDirect(root, id);
       };
@@ -188,7 +208,7 @@ function App() {
     const wasNew = !editorRef.current.baseline;
     const result = await saveEditor(() => editorRef.current!, setEditor, follow(root, 'create-note'));
     const current = editorRef.current;
-    if (current?.baseline) {if (wasNew) route('/notes/' + current.baseline.body.id, true); void loadList();}
+    if (current?.baseline) {if (wasNew) route('/notes/' + current.baseline.body.id, true); reloadList();}
     return result;
   }
   function edit(field: 'title' | 'content', value: string) {
@@ -221,8 +241,16 @@ function App() {
           if (!remove && !(document.getElementById('dialog-input') as HTMLInputElement).value.trim()) throw new Error('Enter a folder name.');
           try {
             await request(follow(current.body, remove ? 'delete' : 'edit'), remove ? undefined : {name: (document.getElementById('dialog-input') as HTMLInputElement).value}, {'If-Match': current.etag});
-            setDialog(undefined); await loadFolders();
-            if (viewRef.current.folder?.id === folder.id) changeView({kind: 'all'});
+            const list = await loadFolders();
+            setDialog(undefined);
+            // Only removal leaves the folder being viewed; a rename stays on it under its new name.
+            if (viewRef.current.folder?.id === folder.id) {
+              if (remove) changeView({kind: 'all'});
+              else {
+                const renamed = list?.find(f => f.id === folder.id) ?? {...folder, name: (document.getElementById('dialog-input') as HTMLInputElement).value.trim()};
+                setView({kind: 'folder', folder: renamed}); viewRef.current = {kind: 'folder', folder: renamed};
+              }
+            }
           } catch (e) {uncertain = (e as ApiError).uncertain || (e as ApiError).status === 412; if (uncertain) throw new Error('Outcome requires review. Activate again to refresh folders without repeating the write.'); throw e;}
         }});
     } catch (e) {setMessage((e as Error).message);}
@@ -235,7 +263,7 @@ function App() {
       try {
         const result = note(await request<Note>(follow(e.baseline!.body, 'move'), {folderId: target}, {'If-Match': e.baseline!.etag}));
         setEditor({...editorRef.current!, baseline: result, folderId: result.body.folderId, busy: false});
-        setDialog(undefined); void loadList();
+        setDialog(undefined); reloadList();
       } catch (error) {
         setDialog(undefined);
         try {
@@ -251,10 +279,13 @@ function App() {
     if (!e.baseline || e.busy || e.pending || e.conflict) return;
     ask({title: `Delete “${e.baseline.body.title}”?`, message: `This permanently deletes ${e.baseline.body.id} in ${folders.find(f => f.id === e.folderId)?.name || 'Unfiled'}. There is no trash, undo, or restore. Links to this note in other notes will break; they are not repaired automatically. ${dirty(e) ? 'Unsaved edits will be discarded.' : ''}`, label: 'Delete permanently', action: async () => {
       setEditor({...editorRef.current!, busy: true});
+      let notice = 'Note deleted';
       try {
         await request(follow(e.baseline!.body, 'delete'), undefined, {'If-Match': e.baseline!.etag});
       } catch (error) {
-        if ((error as ApiError).status !== 404) {
+        // The note was already gone: the stale request is harmless and is reported as such, never as a fresh deletion.
+        if ((error as ApiError).status === 404) notice = 'Note no longer available.';
+        else {
           try {
             const remote = note(await request<Note>(follow(e.baseline!.body, 'self')));
             if ((error as ApiError).status === 412) {
@@ -271,7 +302,7 @@ function App() {
         }
       }
       // Return to the list the note was opened from; replace the deleted note's entry so Back cannot reopen it.
-      setDialog(undefined); setEditor(undefined); setMessage('Note deleted'); route(viewPath(viewRef.current), true); void loadList(viewRef.current);
+      setDialog(undefined); setEditor(undefined); setMessage(notice); route(viewPath(viewRef.current), true); reloadList();
     }});
   }
   const label = view.kind === 'folder' ? view.folder!.name : view.kind === 'unfiled' ? 'Unfiled' : view.kind === 'search' ? `Search: ${view.query}` : 'All notes';
@@ -285,16 +316,16 @@ function App() {
       {folders.map(f => <div className="folder-row" key={f.id}><button aria-current={view.folder?.id === f.id ? 'page' : undefined} disabled={!root} onClick={() => changeView({kind: 'folder', folder: f})}>{f.name}</button><button aria-label={`Rename ${f.name}`} disabled={!root} onClick={() => void manageFolder(f)}>✎</button><button aria-label={`Delete ${f.name}`} disabled={!root} onClick={() => void manageFolder(f, true)}>×</button></div>)}</nav>
       <p className="sidebar-foot">Your notes, on your server.<br/>Save explicitly. Make room to think.</p>
     </aside>
-    <main><header><div><p className="eyebrow">YOUR NOTEBOOK</p><h1>{label}</h1></div><form className="search" onSubmit={e => {e.preventDefault(); changeView({kind: query.trim() ? 'search' : 'all', query: query.trim()});}}><label htmlFor="search">Search all notes</label><div><input id="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a thought…" disabled={!root}/><button type="submit" disabled={!root}>Search</button>{view.kind === 'search' && <button type="button" onClick={() => {setQuery(''); changeView({kind: 'all'});}}>Clear search</button>}</div></form></header>
+    <main><header><div><p className="eyebrow">YOUR NOTEBOOK</p><h1>{label}</h1></div><form className="search" onSubmit={e => {e.preventDefault(); changeView({kind: query.trim() ? 'search' : 'all', query: query.trim()});}}><label htmlFor="search">Search all notes</label><div><input id="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Find a thought…" disabled={!root}/><button type="submit" disabled={!root}>Search</button>{view.kind === 'search' && <><button type="button" onClick={() => {const box = document.getElementById('search') as HTMLInputElement; box.focus(); box.select();}}>Edit search</button><button type="button" onClick={() => {setQuery(''); changeView({kind: 'all'});}}>Clear search</button></>}</div></form></header>
       {message && <p role="status" className="notice">{message} <button onClick={() => setMessage('')} aria-label="Dismiss message">×</button></p>}
       <div className={`workspace ${editor || loadingNote || loadError ? 'with-editor' : ''}`}><section className="collection" aria-label="Note list">
         <div className="list-heading"><span role="status">{listBusy ? 'Loading…' : `${page?.items.length ?? '—'} notes`}</span><button onClick={() => root ? void loadList() : void boot()} disabled={listBusy}>Refresh</button></div>
-        {listError ? <div role="alert"><h2>Notes unavailable</h2><p>{listError}</p><button onClick={() => root && !retryBoot.current ? void loadList() : void boot()}>Retry</button><button onClick={() => changeView({kind: 'all'})}>All notes</button></div> : !listBusy && page?.items.length === 0 ? <div className="empty"><div className="paper-icon">≡</div><h2>{view.kind === 'search' ? `No notes match “${view.query}”` : view.kind === 'folder' ? 'No notes in this folder' : 'No notes yet'}</h2><p>A blank page is a good place to begin.</p><button onClick={newNote}>Create note</button></div> : null}
-        {page?.items.map(n => <button className={`note-card ${editor?.baseline?.body.id === n.id ? 'selected' : ''}`} data-id={n.id} aria-current={editor?.baseline?.body.id === n.id ? 'true' : undefined} key={n.id} onClick={() => guard(() => void openNote(follow(n, 'self')))}><strong>{n.title}</strong>{n.excerpt && <p>{n.excerpt}</p>}<small>{folders.find(f => f.id === n.folderId)?.name || 'Unfiled'} · {new Date(n.updatedAt).toLocaleDateString()}</small></button>)}
+        {listError ? <div role="alert"><h2>Could not load notes</h2><p>{listError}</p><button onClick={() => root && !retryBoot.current ? void loadList() : void boot()}>Retry</button><button onClick={() => changeView({kind: 'all'})}>All notes</button></div> : !listBusy && page?.items.length === 0 ? <div className="empty"><div className="paper-icon">≡</div><h2>{view.kind === 'search' ? `No notes match “${view.query}”` : view.kind === 'folder' ? 'No notes in this folder' : 'No notes yet'}</h2><p>A blank page is a good place to begin.</p><button onClick={newNote}>Create note</button></div> : null}
+        {page?.items.map(n => <button className={`note-card ${editor?.baseline?.body.id === n.id ? 'selected' : ''}`} data-id={n.id} aria-current={editor?.baseline?.body.id === n.id ? 'true' : undefined} key={n.id} onClick={() => guard(() => void openNote(follow(n, 'self')))}><strong>{n.title}</strong>{n.excerpt && <p>{n.excerpt}</p>}<small>{folders.find(f => f.id === n.folderId)?.name || 'Unfiled'} · {new Date(n.updatedAt).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'})}</small></button>)}
         {page?.links.some(l => l.rel === 'next') && <button disabled={listBusy} onClick={() => void loadList(view, root, follow(page, 'next'))}>Load more</button>}
       </section>
       {(editor || loadingNote || loadError) && <section className="editor" aria-label="Editor">
-        <button className="back" onClick={() => guard(() => {setEditor(undefined); setLoadError(''); route(viewPath(viewRef.current)); void loadList();})}>← Back to {view.kind === 'search' ? 'results' : 'list'}</button>
+        <button className="back" onClick={() => guard(() => {setEditor(undefined); setLoadError(''); route(viewPath(viewRef.current)); reloadList();})}>← Back to {view.kind === 'search' ? 'results' : 'list'}</button>
         {loadingNote && <p role="status">Loading note…</p>}{loadError && <div role="alert" tabIndex={-1} ref={errorRef}><h2>{loadError}</h2><button onClick={() => retryLoad?.()}>Retry opening note</button></div>}
         {editor && <><div className="editor-actions"><span role="status" aria-live="polite">{state}</span><button className="primary" disabled={editor.busy || !!editor.conflict || editor.missing} onClick={() => void save()}>{editor.pending ? 'Retry / reconcile' : editor.error && !editor.conflict && !editor.missing ? 'Retry save' : 'Save'}</button></div>
           {editor.error && <p role="alert" className="error">{editor.error}</p>}
