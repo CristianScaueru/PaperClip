@@ -1,0 +1,40 @@
+# PaperClip — Portainer CE stack template (single app container).
+#
+# Prerequisites (see docs/deployment.md):
+#   1. Initialize the volume once on first use (this also creates paperclip-data
+#      and gives it the image's 10001 ownership; do not pre-create it with
+#      `docker volume create`):
+#        docker run --rm -v paperclip-data:/data <image> python -m api init
+#   2. Replace the image digest below with the QUALIFIED digest from the release.
+#
+# The placeholder digest is intentionally unpullable: the stack must fail closed
+# until a qualified image digest is recorded here.
+#
+# Security: Portainer login does not secure PaperClip. The default binding is
+# loopback only. There is no built-in authentication and no backup/restore.
+# Do not remove the paperclip-data volume during routine replacement.
+
+services:
+  paperclip:
+    image: ghcr.io/cristianscaueru/paperclip@sha256:REPLACE_WITH_QUALIFIED_DIGEST
+    restart: on-failure:3
+    stop_grace_period: 30s
+    ports:
+      # Loopback by default. To allow a private LAN, change 127.0.0.1 to your
+      # LAN interface address deliberately and review the exposure first.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - paperclip-data:/data
+    environment:
+      PAPERCLIP_PUBLIC_ORIGIN: http://localhost:8080
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=1.5)"]
+      interval: 10s
+      timeout: 2s
+      start_period: 30s
+      retries: 3
+
+volumes:
+  paperclip-data:
+    external: true
+    name: paperclip-data
