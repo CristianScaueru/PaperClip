@@ -29,6 +29,7 @@ built-in authentication.
 | Public origin and CORS allow-list configured by environment | built-in authentication, connectors | Conforms. It restricts browser origins only. It is not a user identity mechanism. |
 | Registry `ghcr.io/…` proposed, manual release | provider-specific connectors | Conforms as a proposal. Nothing is published, and the licence remains a maintainer decision. |
 | Portainer CE stack template as the one-button target | connectors, webhooks | Conforms. The stack is a deployment file. It adds no webhook or connector. |
+| One API process over plain HTTP request/response (Waitress WSGI); no push channel, no WebSocket or server-sent events | real-time collaboration | Conforms. Clients read and write by request only, with no live sync, presence or broadcast. Concurrent writers are detected by conditional writes (T09), not merged live. |
 
 ## Result
 
