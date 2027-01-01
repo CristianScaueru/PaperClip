@@ -5,8 +5,16 @@ import select
 import signal
 import threading
 import time
+from . import __version__
 from .storage import Store
 from .app import App
+
+
+def startup_reason(exc):
+    # One line, no traceback. Only our own RuntimeError texts are shown; they name no storage paths.
+    if isinstance(exc, RuntimeError):
+        return ' '.join(str(exc).split())
+    return type(exc).__name__
 
 
 def main():
@@ -18,21 +26,31 @@ def main():
     args = parser.parse_args()
     store = Store(args.data)
     if args.command == 'init':
-        store.initialize()
+        try:
+            store.initialize()
+        except Exception as exc:
+            store.close()
+            logging.error('init_failed reason=%s', startup_reason(exc))
+            raise SystemExit(1) from None
         print('Initialized. Ordinary starts now require this database and marker.')
         return
     from waitress import create_server
     from waitress.channel import HTTPChannel
     from waitress.task import WSGITask
-    store.start()
-    app = App(store, args.assets, os.environ.get('PAPERCLIP_PUBLIC_ORIGIN', 'http://localhost:8080'),
-              filter(None, os.environ.get('PAPERCLIP_CORS_ALLOWED_ORIGINS', '').split(',')))
-    if not app.ready():
+    try:
+        store.start()
+        app = App(store, args.assets, os.environ.get('PAPERCLIP_PUBLIC_ORIGIN', 'http://localhost:8080'),
+                  filter(None, os.environ.get('PAPERCLIP_CORS_ALLOWED_ORIGINS', '').split(',')))
+        if not app.ready():
+            raise RuntimeError('Readiness failed: ' + app.probe_code)
+        server = create_server(app, host='0.0.0.0', port=args.port, threads=8,
+                               max_request_body_size=2_097_153, channel_timeout=10,
+                               ident='PaperClip', expose_tracebacks=False)
+    except Exception as exc:
         store.close()
-        raise RuntimeError('Readiness failed: ' + app.probe_code)
-    server = create_server(app, host='0.0.0.0', port=args.port, threads=8,
-                           max_request_body_size=2_097_153, channel_timeout=10,
-                           ident='PaperClip', expose_tracebacks=False)
+        logging.error('startup_failed reason=%s', startup_reason(exc))
+        raise SystemExit(1) from None
+    logging.info('PaperClip API %s listening on port %d', __version__, args.port)
     threading.Thread(target=app.probe_loop, daemon=True).start()
 
     class ClosingTask(WSGITask):
@@ -108,5 +126,5 @@ def main():
 
 
 if __name__ == '__main__':
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(levelname)s %(message)s')
     main()
