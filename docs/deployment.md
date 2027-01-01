@@ -1,6 +1,12 @@
 # Deploying PaperClip (operator guide)
 
-> **Status: not yet qualified.** The image definition, the Portainer CE stack file and CI workflows are in the repository. The process-level behaviour below was checked locally. The Docker build, the container tests, and the Portainer import have **not** been run yet, and no image digest has been qualified. Do not treat these steps as a supported installation until the release checklist records the qualified digest.
+> **Status: not yet qualified.** The image definition, the Portainer CE stack file and the CI workflows are in the repository. CI (`.github/workflows/ci.yml`) runs on every pull request and checks:
+>
+> - the Waitress production path on a host process: uninitialized and re-initialized stores refused, readiness within 30 seconds, routes, a committed note, the ownership lock, `SIGTERM` exit `0` within 20 seconds, reuse after restart, and a missing database failing without being recreated (`tests/container/process_lifecycle.sh`);
+> - the stack template contract (`tests/deployment/check_stack.py`) and Markdown links (`tests/docs/check_links.py`);
+> - the container job: clean `docker build`, then the acceptance checks in `tests/container/image_checks.sh` on the built image. These cover the non-root identity, the writable named volume, health timings, the routes, `docker stop` exit `0`, and note survival across container replacement on the same volume.
+>
+> No image digest is qualified yet, and the Portainer import itself has not been run. Do not treat these steps as a supported installation until the release checklist records the qualified digest and the Portainer CE version.
 
 This guide covers one PaperClip instance on one Linux amd64 host, with one retained data volume. See [self-hosting](self-hosting.md) for the product boundary and the scope limits.
 
@@ -16,7 +22,7 @@ This guide covers one PaperClip instance on one Linux amd64 host, with one retai
 
 ## 1. Build or obtain the image
 
-Build from the repository root (this works today, but has not yet been run in CI):
+Build from the repository root. The CI `container` job runs this exact build from a clean checkout on every pull request:
 
 ```sh
 docker build --build-arg PAPERCLIP_REVISION="$(git rev-parse HEAD)" -t paperclip:local .
@@ -42,7 +48,7 @@ Expected output: `Initialized. Ordinary starts now require this database and mar
 
 1. In Portainer, open **Stacks → Add stack**.
 2. Paste the contents of [`deploy/portainer/paperclip-stack.yml`](../deploy/portainer/paperclip-stack.yml), or register it as a custom template from that file.
-3. Confirm the image reference is the qualified digest, not the placeholder.
+3. Confirm the image reference is the qualified digest, not the placeholder. If the image is not public on GHCR, the Docker host must be logged in to `ghcr.io` with an account that can read it (Portainer: **Registries**) before the deploy.
 4. Select **Deploy the stack**.
 
 The stack declares `paperclip-data` as an **external** volume. If it is missing, deployment fails visibly; it is never created silently by the stack.
@@ -83,9 +89,9 @@ The default binding is `127.0.0.1:8080:8080`. To reach PaperClip from a private 
 
 ## Open gates before release
 
-- Qualified image digest, recorded in the release summary.
-- Container tests: non-root volume access, health timing, signal drain, and volume reuse.
-- Portainer CE recorded version and a successful one-action deployment.
+- Qualified image digest, recorded in the release summary. The release workflow publishes nothing unless `publish` is set to `true` on a manual run.
+- Container tests: run by CI on every pull request. The CI run must be green for the candidate revision.
+- Portainer CE recorded version and a successful one-action deployment. This step must be done by an operator in a real Portainer instance (section 3); it cannot run in CI.
 - Repository license. Until one is chosen, no public release is made.
 - Measured capacity. The fixture in the decision record is not a supported capacity claim.
 
