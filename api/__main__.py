@@ -1,8 +1,10 @@
 import argparse
 import logging
 import os
+import select
 import signal
 import threading
+import time
 from .storage import Store
 from .app import App
 
@@ -20,6 +22,8 @@ def main():
         print('Initialized. Ordinary starts now require this database and marker.')
         return
     from waitress import create_server
+    from waitress.channel import HTTPChannel
+    from waitress.task import WSGITask
     store.start()
     app = App(store, args.assets, os.environ.get('PAPERCLIP_PUBLIC_ORIGIN', 'http://localhost:8080'),
               filter(None, os.environ.get('PAPERCLIP_CORS_ALLOWED_ORIGINS', '').split(',')))
@@ -30,25 +34,70 @@ def main():
                            max_request_body_size=2_097_153, channel_timeout=10,
                            ident='PaperClip', expose_tracebacks=False)
     threading.Thread(target=app.probe_loop, daemon=True).start()
-    finished = threading.Event()
 
-    def finish_shutdown():
-        # Listener stays open while in-flight requests drain, so new writes get 503
-        # rather than connection refused. Only the event loop below closes sockets:
-        # closing them from this thread while select() runs raises EBADF.
-        if not app.drain(timeout=10):
-            logging.warning('shutdown: requests still active after 10 s; closing anyway')
-        finished.set()
+    class ClosingTask(WSGITask):
+        # While shutting down, every answer ends its connection: clients reconnect (refused
+        # cleanly once the listener is closed) or stop. WSGI apps cannot send Connection
+        # (hop-by-hop), so waitress's own close-on-finish flag is set here instead.
+        def build_response_header(self):
+            if app.stopping.is_set():
+                self.set_close_on_finish()
+            return super().build_response_header()
+
+    class ClosingChannel(HTTPChannel):
+        task_class = ClosingTask
+    server.channel_class = ClosingChannel
+    # Shutdown (SIGTERM/SIGINT): the signal handler only sets flags. The event loop in
+    # this thread does all socket work, because closing sockets from another thread
+    # while select() runs raises EBADF.
+    #  1. Keep serving. Requests answered during shutdown get 503 for writes and
+    #     Connection: close (ClosingTask), so each accepted connection ends after its answer.
+    #  2. Once the app is idle, stop accepting: close the listener. Brand-new connections
+    #     after that point are refused cleanly.
+    #  3. Exit once the app is idle, the listener is closed and no accepted connection has
+    #     had activity for shutdown_quiet seconds, or after shutdown_drain seconds. Both
+    #     limits sit inside the 10 s drain and 20 s exit limits. Idle keep-alive connections
+    #     do not hold the exit.
+    stop_requested = threading.Event()
+    shutdown_quiet, shutdown_drain = 0.5, 5.0
 
     def stop(signum, frame):
-        app.stopping.set()  # writes now answer 503 (ready() is false)
-        threading.Thread(target=finish_shutdown, daemon=True).start()
+        app.stopping.set()  # readiness fails and writes answer 503 from now on
+        stop_requested.set()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
+
+    def quiet(now):
+        if not app.drain(timeout=0):
+            return False
+        for channel in list(server.active_channels.values()):
+            if channel.requests or channel.total_outbufs_len or now - channel.last_activity < shutdown_quiet:
+                return False
+        return True
+
     try:
         # Same loop waitress's run() uses (pinned waitress==3.0.2 keeps the map in `_map`).
-        while not finished.is_set():
+        while not stop_requested.is_set():
             server.asyncore.loop(timeout=0.5, map=server._map, count=1)
+        deadline = time.monotonic() + shutdown_drain
+        listening = True
+        while True:
+            if listening and app.drain(timeout=0):
+                # Take connections the kernel already completed: closing a listener resets them.
+                for _ in range(1024):
+                    if not select.select([server.socket], [], [], 0)[0]:
+                        break
+                    server.handle_accept()
+                server.del_channel(server._map)  # listener only; the wake-up trigger stays open
+                server.socket.close()
+                listening = False
+            server.asyncore.loop(timeout=0.02, map=server._map, count=1)
+            now = time.time()  # waitress stamps channel.last_activity with time.time()
+            if not listening and quiet(now):
+                break
+            if time.monotonic() >= deadline:
+                logging.warning('shutdown: connections still active after %.0f s; exiting', shutdown_drain)
+                break
     finally:
         # Stop the worker pool after its threads finish their responses. Sockets are not
         # closed here: closing the wake-up pipe under a worker raises EBADF in its logs.
