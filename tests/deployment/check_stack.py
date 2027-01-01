@@ -5,6 +5,12 @@ Reads deploy/portainer/paperclip-stack.yml as text (no YAML dependency) and fail
 a contract line is missing or has drifted: digest pinning, loopback default binding,
 the external retained volume, restart cap, stop grace and health timings.
 
+It also checks the public origin (LOC-28): PAPERCLIP_PUBLIC_ORIGIN must be set in the
+stack as an exact http(s) origin, and it must equal the address the operator guide
+(docs/deployment.md) tells the operator to open, marked there as a single
+"**Browser address:** `...`" line. The API refuses any other browser origin, so a
+disagreement here means saving fails for the operator.
+
 Usage:
   python3 tests/deployment/check_stack.py            # template with placeholder digest allowed
   python3 tests/deployment/check_stack.py --qualified  # release: a real sha256 digest is required
@@ -13,7 +19,9 @@ import re
 import sys
 from pathlib import Path
 
-STACK = Path(__file__).resolve().parents[2] / 'deploy' / 'portainer' / 'paperclip-stack.yml'
+ROOT = Path(__file__).resolve().parents[2]
+STACK = ROOT / 'deploy' / 'portainer' / 'paperclip-stack.yml'
+GUIDE = ROOT / 'docs' / 'deployment.md'
 QUALIFIED = '--qualified' in sys.argv
 
 text = STACK.read_text(encoding='utf-8')
@@ -55,6 +63,34 @@ require(has_line(r'^\s+interval:\s*10s\s*$'), 'healthcheck interval must be 10s'
 require(has_line(r'^\s+timeout:\s*2s\s*$'), 'healthcheck timeout must be 2s')
 require(has_line(r'^\s+start_period:\s*30s\s*$'), 'healthcheck start_period must be 30s')
 require(has_line(r'^\s+retries:\s*3\s*$'), 'healthcheck retries must be 3')
+
+# Public origin (LOC-28). The stack value and the guide's documented browser address must
+# be the same exact origin; otherwise the API answers 403 origin_not_allowed to saves.
+origin_line = re.search(r'^\s+PAPERCLIP_PUBLIC_ORIGIN:\s*(\S+)\s*$', text, re.MULTILINE)
+require(origin_line is not None, 'PAPERCLIP_PUBLIC_ORIGIN must be set in the stack environment')
+origin_value = origin_line.group(1).strip('"\'') if origin_line else ''
+require(re.fullmatch(r'https?://[A-Za-z0-9.\-\[\]:]+', origin_value) is not None,
+        f'PAPERCLIP_PUBLIC_ORIGIN must be an exact http(s) origin with no path or slash, got {origin_value!r}')
+
+guide = GUIDE.read_text(encoding='utf-8')
+documented = re.findall(r'^\*\*Browser address:\*\*\s*`([^`]+)`', guide, re.MULTILINE)
+require(len(documented) == 1, 'docs/deployment.md must state exactly one "**Browser address:** `...`" line')
+if len(documented) == 1:
+    require(origin_value == documented[0],
+            f'PAPERCLIP_PUBLIC_ORIGIN ({origin_value!r}) must equal the documented browser address ({documented[0]!r})')
+
+
+def section(start, end):
+    match = re.search(rf'^## {start}.*?(?=^## {end})', guide, re.MULTILINE | re.DOTALL)
+    return match.group(0) if match else ''
+
+
+require(section('3\\.', '4\\.') and 'PAPERCLIP_PUBLIC_ORIGIN' in section('3\\.', '4\\.'),
+        'docs/deployment.md section 3 must explain PAPERCLIP_PUBLIC_ORIGIN')
+require('PAPERCLIP_PUBLIC_ORIGIN' in section('7\\.', '8\\.'),
+        'docs/deployment.md section 7 must explain how to change PAPERCLIP_PUBLIC_ORIGIN for LAN use')
+require(re.search(r'^### .*will not save', guide, re.MULTILINE) is not None,
+        'docs/deployment.md needs a troubleshooting entry for "opens but will not save"')
 
 if failures:
     for item in failures:
