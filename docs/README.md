@@ -2,7 +2,7 @@
 
 PaperClip is a small, self-hosted notes app for writing Markdown, organizing notes, finding saved information, and integrating with other tools. It is inspired by the simplicity of a personal notebook, not the full Notion feature set.
 
-**Status: definition only.** This repository contains product requirements, not a working application. No API, web app, SQLite schema, Dockerfile, deployment template or runtime tests are implemented here. Every acceptance criterion below is a future release gate, not a passed test. This document consolidates the four detailed definitions and replaces the original concept README's authentication, backup and deferred-integration assumptions.
+**Status: implemented, not yet released.** The repository contains the API, SQLite schema, web app, Dockerfile, Portainer template and automated tests described here. This document consolidates the four detailed definitions and replaces the original concept README's authentication, backup and deferred-integration assumptions.
 
 ## Scope and chosen defaults
 
@@ -134,7 +134,7 @@ These decisions apply to every client; the detailed documents have been aligned 
 
 ## Remaining decisions and implementation gates
 
-The API language/framework, exact frontend dependencies, SQLite driver/schema/migration tooling, initialization command/interface, image registry/release automation, supported runtime versions/architectures, license, and measured capacity remain undecided. React/TypeScript is a preference, not a selected dependency set. These decisions do not change the nine user flows or authorize implementation in this task.
+The API language/framework, exact frontend dependencies, SQLite driver/schema/migration tooling, initialization command/interface, image registry/release automation, supported runtime versions/architectures, and measured capacity remain undecided. The licence is selected: MIT, in the repository `LICENSE`. React/TypeScript is a preference, not a selected dependency set. These decisions do not change the nine user flows or authorize implementation in this task.
 
 Before a runnable release, implement and test all four documents' acceptance scenarios; validate Markdown renderer behavior, Unicode folding, keyboard access and status announcements, integration examples, concurrency, retained-volume replacement and injected failures. Publish the actual Dockerfile, pinned image, deployment template, first-use/reuse instructions, configuration reference, API examples and troubleshooting guide. The existing illustrative commands must not be advertised as working setup instructions until that validation passes.
 
@@ -144,4 +144,4 @@ The packaging (Dockerfile, Portainer CE stack file) is in the repository, but th
 
 ## Engineering and implementation backlog
 
-Read the [engineering principles](engineering-principles.md), [ordered implementation tasks](tasks/README.md) and [acceptance traceability](tasks/traceability.md). These are planned documentation, not implemented features or working installation instructions.
+Read the [engineering principles](engineering-principles.md), [ordered implementation tasks](tasks/README.md) and [acceptance traceability](tasks/traceability.md). The traceability rows say which checks are verified; rows still marked pending have no passing run recorded.
