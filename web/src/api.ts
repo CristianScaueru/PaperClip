@@ -29,7 +29,10 @@ export async function request<T>(link: Link, body?: unknown, headers: Record<str
     const data = await response.json();
     if (!response.ok) {
       const fields = Array.isArray(data.errors) ? data.errors.map((e: {pointer: string; message: string}) => `${e.pointer}: ${e.message}`).join(' ') : '';
-      throw new ApiError(response.status, `${data.detail || 'Request failed.'} ${fields}`.trim(), response.status >= 500 && link.method !== 'GET');
+      // 4xx and the documented storage refusals (503 busy/unavailable, 507 full) are definite: nothing was committed.
+      // Any other 5xx, gateway error or transport failure may have committed, so it stays uncertain for writes.
+      const definite = response.status < 500 || response.status === 503 || response.status === 507;
+      throw new ApiError(response.status, `${data.detail || 'Request failed.'} ${fields}`.trim(), !definite && link.method !== 'GET');
     }
     if (!data || !Array.isArray(data.links) || data.links.some((l: Link) => !l || typeof l.rel !== 'string' || typeof l.href !== 'string' || typeof l.method !== 'string'))
       throw new ApiError(0, 'Protocol error: invalid resource links.', link.method !== 'GET');
