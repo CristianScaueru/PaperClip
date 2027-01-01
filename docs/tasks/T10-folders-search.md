@@ -41,9 +41,9 @@ Renames/moves can cause repeats/omissions across mutable pages; clients deduplic
 
 ## Acceptance criteria and tests
 
-- [ ] Link-following client creates folder/note, finds body, moves Unfiled and removes empty folder; web and external reads agree.
-- [ ] Concurrent moves/edits reject stale tags; nonempty deletion and missing-target move change nothing; folder key replay survives restart.
-- [ ] Straße/STRASSE, a*b literal, blank query, duplicate title/body match, internal spaces and invalid cursor context all meet contract.
+- [x] QA-verified: API side `test_T10_link_following_flow_create_find_move_remove`. Web side: CI browser test `folder creation, moving and literal Unicode search` (web/tests/app.spec.ts:110) passes in CI; local browser run not performed.
+- [x] QA-verified: `test_T10_stale_moves_and_edits_rejected_and_missing_target_changes_nothing`; `test_T10_folder_key_replay_survives_restart_and_is_scoped_separately_from_notes`; existing nonempty-folder 409 test. Caveat: stale-tag rejection is sequential, not concurrent.
+- [x] QA-verified: `test_T10_search_blank_duplicate_internal_spaces_and_cursor_context`; `test_T05_folder_name_casefold_conflict_and_literal_spaces_and_punctuation`; existing `test_folders_moves_search_and_membership_preservation`.
 
 ## Verification evidence and completion checklist
 

@@ -39,9 +39,9 @@ Failed probe, missing assets, corruption and incompatible schema remain unready.
 
 ## Acceptance criteria and tests
 
-- [ ] Probe cadence/deadline/expiry are measured; readiness fails with storage fault and recovers within 10 seconds after restored usable storage.
-- [ ] SIGTERM during save yields whole commit or rollback, new writes 503 and exit <=20 seconds; no false Saved.
-- [ ] Logs identify failure/request without recording note source; startup cannot hang indefinitely on contention.
+- [x] QA-verified: `test_T17_probe_cadence_is_5_seconds`; `test_T17_probe_deadline_is_bounded_under_lock_and_fails_readiness`; `test_T17_storage_fault_recovers_on_next_probe_after_restore`; `test_T17_success_expires_after_10_seconds_without_probe`. Caveat: cadence and expiry use a fake event and patched clock, not wall time.
+- [ ] **PARTIAL, defect D3 reopened (LOC-19):** exit within 20 s (`test_T17_sigterm_exit_within_20s_and_no_new_success_after_term`) and whole commit or rollback (`test_T17_acknowledged_notes_survive_sigterm_with_intact_storage`) PASS. New writes during shutdown still fail: `test_T17_new_writes_during_shutdown_receive_503_not_connection_refused` FAILS with `['503', 'refused']`. Four writes per shutdown are reset on keep-alive connections while the process is still alive. "No false Saved" is a UI check: **not verifiable here**; manual step: run the web app, start a save, send SIGTERM to the container, and confirm no Saved indicator appears.
+- [x] QA-verified: `test_T17_logs_identify_failed_request_and_omit_note_content`; `test_T17_startup_under_contention_is_bounded`; `test_T17_shutdown_is_clean_without_worker_tracebacks` (D4) passes, and no traceback appeared in 8 probe runs.
 
 ## Verification evidence and completion checklist
 

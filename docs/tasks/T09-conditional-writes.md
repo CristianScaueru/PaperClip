@@ -39,9 +39,9 @@ Delete timeout is uncertain until GET; a present note requires explicit client r
 
 ## Acceptance criteria and tests
 
-- [ ] Two writers using one revision: one wins and the other gets 412 with no lost update; stale DELETE cannot remove winner.
-- [ ] PUT changes neither folder nor stable URL; deleting last member preserves its folder and unrelated notes.
-- [ ] Dropped success responses reconcile by GET; a deleted ID never accepts an update or leaks removed content.
+- [x] QA-verified: `test_T09_second_writer_with_same_revision_gets_412_and_content_is_winner`; `test_T09_stale_delete_cannot_remove_winner`; existing concurrent-update test.
+- [x] QA-verified: `test_T09_put_keeps_folder_and_url_and_rejects_membership_field`; `test_T09_deleting_last_member_keeps_folder_and_unrelated_notes`.
+- [x] QA-verified: `test_T09_lost_success_reconciled_by_get_and_deleted_id_inert`.
 
 ## Verification evidence and completion checklist
 
