@@ -1,0 +1,54 @@
+# T05 — Implement canonical validation and Unicode rules
+
+- [ ] Planned; not started.
+
+## Goal
+
+Make limits and canonical values consistent across clients.
+
+## Sources and principles
+
+- [Source definition](../integrations.md#resources-and-methods)
+- [Source definition](../integrations.md#folder-and-search-boundary)
+- [Source definition](../writing-notes.md#save-and-retry-contract)
+
+Principles: [EP-03](../engineering-principles.md#ep-03). See [scenario traceability](traceability.md) for exact acceptance ownership.
+
+## Prerequisites
+
+[T02](T02-tooling.md). All listed dependencies must pass their exit criteria.
+
+## Proposed affected paths
+
+`api/validation/, web/validation/, tests/fixtures/`. These are proposed implementation locations, not existing artifacts or technology selections.
+
+## Implementation steps
+
+1. Define schemas for note POST/PUT, folder names and moves; reject unknown, read-only, missing, null and wrong-type fields.
+2. Trim title edges, substitute Untitled note for blank, require single line, count at most 200 Unicode code points; preserve body source with only documented LF normalization.
+3. Enforce content <=1,048,576 UTF-8 bytes and encoded JSON <=2,097,152 bytes before unbounded parsing; reject duplicate object keys and malformed JSON.
+4. Validate folder trim/nonempty/reserved names and 200-code-point bound; implement Unicode case folding for uniqueness and literal substring search, not ASCII lowercasing.
+5. Publish shared fixture vectors and field-error paths; UI may preflight but API always enforces.
+
+## Data, API and UI contract
+
+413 is transport size; 422 is field validation; 400 is malformed/duplicate-key JSON; 415 is media type. Duplicate titles and empty bodies are valid.
+
+## Edge cases and failure handling
+
+Combining characters and astral characters count as code points, not bytes or UTF-16 units. JSON escape expansion can exceed transport bounds while content remains valid.
+
+## Acceptance criteria and tests
+
+- [ ] Test exact and one-over bounds for all three limits, multibyte/astral input and escaped JSON expansion; no truncation or partial mutation.
+- [ ] Blank titles canonicalize; whitespace and Markdown source round-trip; invalid title newlines are rejected.
+- [ ] Straße folds consistently with STRASSE; folder Work and “ work ” conflict; punctuation and internal query spaces remain literal.
+
+## Verification evidence and completion checklist
+
+- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
+- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
+- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
+- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+
+[Back to roadmap](README.md)

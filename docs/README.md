@@ -137,3 +137,7 @@ These decisions apply to every client; the detailed documents have been aligned 
 The API language/framework, exact frontend dependencies, SQLite driver/schema/migration tooling, initialization command/interface, image registry/release automation, supported runtime versions/architectures, license, and measured capacity remain undecided. React/TypeScript is a preference, not a selected dependency set. These decisions do not change the nine user flows or authorize implementation in this task.
 
 Before a runnable release, implement and test all four documents' acceptance scenarios; validate Markdown renderer behavior, Unicode folding, keyboard access and status announcements, integration examples, concurrency, retained-volume replacement and injected failures. Publish the actual Dockerfile, pinned image, deployment template, first-use/reuse instructions, configuration reference, API examples and troubleshooting guide. The existing illustrative commands must not be advertised as working setup instructions until that validation passes.
+
+## Engineering and implementation backlog
+
+Read the [engineering principles](engineering-principles.md), [ordered implementation tasks](tasks/README.md) and [acceptance traceability](tasks/traceability.md). These are planned documentation, not implemented features or working installation instructions.

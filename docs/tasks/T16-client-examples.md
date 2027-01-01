@@ -1,0 +1,53 @@
+# T16 — Deliver independent API client and contract guide
+
+- [ ] Planned; not started.
+
+## Goal
+
+Prove integration without loading web code or opening SQLite.
+
+## Sources and principles
+
+- [Source definition](../integrations.md#minimal-end-to-end-integration-flow-7)
+- [Source definition](../integrations.md#acceptance-scenarios)
+
+Principles: [EP-02](../engineering-principles.md#ep-02), [EP-03](../engineering-principles.md#ep-03), [EP-06](../engineering-principles.md#ep-06), [EP-12](../engineering-principles.md#ep-12). See [scenario traceability](traceability.md) for exact acceptance ownership.
+
+## Prerequisites
+
+[T10](T10-folders-search.md). All listed dependencies must pass their exit criteria.
+
+## Proposed affected paths
+
+`examples/, docs/api/, tests/integration-client/`. These are proposed implementation locations, not existing artifacts or technology selections.
+
+## Implementation steps
+
+1. Turn the proposed Python example into a runnable disposable-data smoke client following discovery and returned relations.
+2. Document all request/response schemas, headers, error meanings, relation names, pagination and folder/search extension.
+3. Add resilient example behavior or separate recipes for at most three eligible automatic retries with roughly 1-second doubling backoff/jitter and Retry-After; keyed POST must keep payload/key and stop within retention.
+4. Explain GET reconciliation for ambiguous PUT/DELETE, explicit conflict resolution, permanent deletion and replay followed by current GET.
+5. Exercise configured public origin and CORS with a browser fixture; document external access controls without adding authentication to app.
+
+## Data, API and UI contract
+
+Independent client handles application/problem+json and non-JSON proxy errors. Unknown additive fields accepted; required fields missing fail clearly.
+
+## Edge cases and failure handling
+
+Examples operate on their own disposable notes, never enumerate-and-delete existing data. Listing is not backup or change feed.
+
+## Acceptance criteria and tests
+
+- [ ] Client completes note CRUD and folder/search/move cycle solely from entry URL/returned links.
+- [ ] Injected 502/503/504 and dropped POST show bounded eligible retry with one created resource; 412 never blindly overwrites.
+- [ ] Run documented examples verbatim against test image later in T21 and retain output with no note-content leaks in service logs.
+
+## Verification evidence and completion checklist
+
+- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
+- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
+- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
+- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+
+[Back to roadmap](README.md)
