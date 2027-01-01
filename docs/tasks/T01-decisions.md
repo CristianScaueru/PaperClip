@@ -44,6 +44,8 @@ Unresolved choices block only dependent implementation/release work. Record evid
 - [ ] Architecture sketch shows separate web/API, one production process serving / and /api/ on 8080, one SQLite owner and retained /data.
 - [ ] Review decisions against every scope exclusion; record evaluation results without claiming production benchmarks.
 
+QA (LOC-19, branch head 7d4d165): criteria 1 and 2 have file evidence in `docs/decisions/0001-implementation.md`. Criterion 3 has `docs/decisions/0002-scope-review.md` and `docs/support-matrix.md`, but the review table in 0002 has no row for the real-time collaboration exclusion, which its own exclusions list names. **Not ticked** until that row is added (defect D6 open on this point). Ticks held per the Lead's condition on D1, D2, D5 and D6.
+
 ## Verification evidence and completion checklist
 
 - [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
