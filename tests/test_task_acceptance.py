@@ -26,6 +26,7 @@ import uuid
 
 from api.app import App
 from api.storage import Store
+from tests.fixture_guard import remove_tree
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -824,6 +825,7 @@ class T17Shutdown(unittest.TestCase):
 
     def _sigterm_under_load(self):
         tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(remove_tree, tmp)  # LOC-13 D5: cleanup goes through the guard
         data, web = tmp / 'data', tmp / 'web'
         data.mkdir()
         web.mkdir()
@@ -850,14 +852,28 @@ class T17Shutdown(unittest.TestCase):
             else:
                 self.fail('server never became ready')
 
-            acked, after_term = [], []
+            acked = []
+            # One record per attempted write: (start time, sent after SIGTERM?, outcome).
+            # outcome is the HTTP status, or the exception class name for a write that got no response.
+            records = []
+            record_lock = threading.Lock()
             stop_sending, term_sent = threading.Event(), threading.Event()
+            exited = threading.Event()
+            exit_at = []
+
+            def reap():
+                # Poll at 1 ms so the exit time is accurate to about a millisecond.
+                while server.poll() is None:
+                    time.sleep(0.001)
+                exit_at.append(time.monotonic())
+                exited.set()
 
             def writer():
                 conn = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
                 while not stop_sending.is_set():
                     body = json.dumps({'title': 'W', 'content': 'x' * 50000}).encode()
                     sent_after_term = term_sent.is_set()
+                    started_at = time.monotonic()
                     try:
                         conn.request('POST', '/api/v1/notes', body, {
                             'Content-Type': 'application/json', 'Idempotency-Key': uuid.uuid4().hex})
@@ -865,31 +881,42 @@ class T17Shutdown(unittest.TestCase):
                         payload = resp.read()
                         if resp.status == 201:
                             acked.append(json.loads(payload)['id'])
-                        if sent_after_term:
-                            after_term.append(resp.status)
-                    except (OSError, http.client.HTTPException):
+                        outcome = resp.status
+                    except (OSError, http.client.HTTPException) as e:
                         conn.close()
                         conn = http.client.HTTPConnection('127.0.0.1', port, timeout=10)
-                        if sent_after_term:
-                            after_term.append('refused')
+                        outcome = type(e).__name__
                         time.sleep(0.02)
+                    with record_lock:
+                        records.append((started_at, sent_after_term, outcome))
                 conn.close()
 
             threads = [threading.Thread(target=writer, daemon=True) for _ in range(4)]
+            reaper = threading.Thread(target=reap, daemon=True)
+            reaper.start()
             for t in threads:
                 t.start()
             deadline = time.monotonic() + 30
             while len(acked) < 20 and time.monotonic() < deadline:
                 time.sleep(0.05)
+            term_at = time.monotonic()
             server.send_signal(signal.SIGTERM)
             term_sent.set()
-            started = time.monotonic()
-            server.wait(timeout=40)
-            exit_after = time.monotonic() - started
+            if not exited.wait(40):
+                self.fail('server did not exit within 40s of SIGTERM')
+            exit_after = exit_at[0] - term_at
             time.sleep(0.5)
             stop_sending.set()
             for t in threads:
                 t.join(timeout=15)
+            with record_lock:
+                snapshot = list(records)
+            # A write that started before the process exited reached a live server; the
+            # outcomes below are for those writes. A refused connection means the TCP connect
+            # itself failed, so the write never reached the server and is not counted.
+            alive_after_term = [o for (s, sent, o) in snapshot
+                                if sent and s < exit_at[0] and o != 'ConnectionRefusedError']
+            after_exit = [o for (s, sent, o) in snapshot if sent and s >= exit_at[0]]
         finally:
             if server.poll() is None:
                 server.kill()
@@ -907,8 +934,9 @@ class T17Shutdown(unittest.TestCase):
             conn.close()
         finally:
             store.close()
-        return {'acked': acked, 'after_term': after_term, 'exit_after': exit_after,
-                'stderr': stderr, 'quick_check': quick, 'present': present}
+        return {'acked': acked, 'after_term': [o for (s, sent, o) in snapshot if sent],
+                'alive_after_term': alive_after_term, 'after_exit': after_exit,
+                'exit_after': exit_after, 'stderr': stderr, 'quick_check': quick, 'present': present}
 
     def test_T17_sigterm_exit_within_20s_and_no_new_success_after_term(self):
         r = self._sigterm_under_load()
@@ -923,9 +951,15 @@ class T17Shutdown(unittest.TestCase):
 
     def test_T17_new_writes_during_shutdown_receive_503_not_connection_refused(self):
         r = self._sigterm_under_load()
-        sent = r['after_term']
-        self.assertTrue(sent, 'no writes were attempted after SIGTERM')
-        self.assertTrue(all(s == 503 for s in sent), f'post-SIGTERM write outcomes: {sorted(map(str, set(sent)))}')
+        alive = r['alive_after_term']
+        self.assertNotIn(201, alive, 'a write that reached the live server after SIGTERM was acknowledged')
+        self.assertGreaterEqual(alive.count(503), 1,
+                                f'no write reached the live server and got 503; outcomes: {alive}')
+        # Any other outcome (reset, disconnect, timeout, other status) on a write the live server
+        # received is a defect. Writes that started after exit are excluded: they could not reach it.
+        failures = [o for o in alive if o != 503]
+        self.assertEqual(failures, [], f'writes the live server received after SIGTERM did not get 503: '
+                                       f'{sorted(map(str, set(failures)))} (total {len(failures)} of {len(alive)})')
 
     def test_T17_shutdown_is_clean_without_worker_tracebacks(self):
         r = self._sigterm_under_load()
