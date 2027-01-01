@@ -2,12 +2,18 @@ import concurrent.futures
 import io
 import json
 from pathlib import Path
+import re
+import signal
+import socket
 import sqlite3
+import subprocess
+import sys
 import tempfile
 import time
 import unittest
 from unittest.mock import patch
 import uuid
+from api import __version__
 from api.app import App
 from api.storage import Store
 
@@ -207,6 +213,90 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(self.request('/health/ready')[0], 503)
         self.assertEqual(self.create()[0], 503)
         self.assertEqual(self.request('/health/live')[0], 200)
+
+    def test_shutdown_write_refusal_uses_temporarily_unavailable(self):
+        self.app.stopping.set()
+        status, doc, _ = self.create()
+        self.assertEqual(status, 503)
+        self.assertEqual(doc['code'], 'temporarily_unavailable')
+        self.assertTrue(doc['retryable'])
+
+    def test_unready_storage_write_refusal_keeps_storage_unavailable(self):
+        self.app.last_probe = 0
+        status, doc, _ = self.create()
+        self.assertEqual(status, 503)
+        self.assertEqual(doc['code'], 'storage_unavailable')
+
+    def test_disallowed_origin_message_names_public_origin_setting(self):
+        status, doc, _ = self.request('/api/v1/notes', 'POST', {'title': 'x', 'content': 'y', 'folderId': None},
+                                      {'HTTP_ORIGIN': 'https://evil.example.test',
+                                       'HTTP_IDEMPOTENCY_KEY': 'k' * 16})
+        self.assertEqual(status, 403)
+        self.assertEqual(doc['code'], 'origin_not_allowed')
+        self.assertIn('PAPERCLIP_PUBLIC_ORIGIN', doc['detail'])
+        self.assertNotIn('evil.example.test', doc['detail'])
+
+
+class ProcessLogTests(unittest.TestCase):
+    """Runs `python -m api` the way an operator does and checks its console output."""
+    LINE = r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3} (INFO|ERROR) '
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.repo = Path(__file__).resolve().parents[1]
+        (self.root / 'web').mkdir()
+        (self.root / 'web/index.html').write_text('<main>PaperClip</main>')
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    @staticmethod
+    def free_port():
+        with socket.socket() as sock:
+            sock.bind(('127.0.0.1', 0))
+            return sock.getsockname()[1]
+
+    def api(self, *args, **kwargs):
+        return subprocess.Popen([sys.executable, '-m', 'api', *args], cwd=self.repo,
+                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, **kwargs)
+
+    def test_startup_failure_logs_one_timestamped_reason_without_traceback(self):
+        missing = self.root / 'missing-data'
+        proc = self.api('serve', '--data', str(missing), '--assets', str(self.root / 'web'),
+                        '--port', str(self.free_port()))
+        _, err = proc.communicate(timeout=60)
+        self.assertEqual(proc.returncode, 1)
+        self.assertNotIn('Traceback', err)
+        lines = [line for line in err.splitlines() if line.strip()]
+        self.assertEqual(len(lines), 1, err)
+        self.assertRegex(lines[0], self.LINE + r'startup_failed reason=Data directory missing')
+        self.assertNotIn(str(missing), err)
+
+    def test_normal_start_logs_one_timestamped_line_with_version(self):
+        data = self.root / 'data'
+        data.mkdir()
+        init = subprocess.run([sys.executable, '-m', 'api', 'init', '--data', str(data)],
+                              cwd=self.repo, capture_output=True, text=True, timeout=60)
+        self.assertEqual(init.returncode, 0, init.stderr)
+        log = self.root / 'serve.log'
+        with log.open('w') as sink:
+            proc = subprocess.Popen([sys.executable, '-m', 'api', 'serve', '--data', str(data),
+                                     '--assets', str(self.root / 'web'), '--port', str(self.free_port())],
+                                    cwd=self.repo, stdout=sink, stderr=subprocess.STDOUT, text=True)
+            try:
+                deadline = time.monotonic() + 30
+                while time.monotonic() < deadline and 'listening on port' not in log.read_text():
+                    self.assertIsNone(proc.poll(), log.read_text())
+                    time.sleep(0.1)
+            finally:
+                proc.send_signal(signal.SIGTERM)
+                proc.wait(timeout=30)
+        text = log.read_text()
+        lines = [line for line in text.splitlines() if 'listening on port' in line]
+        self.assertEqual(len(lines), 1, text)
+        self.assertRegex(lines[0], self.LINE + r'PaperClip API ' + re.escape(__version__) + r' listening on port \d+$')
+        self.assertNotIn('Traceback', text)
 
 
 if __name__ == '__main__':

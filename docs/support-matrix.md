@@ -17,7 +17,7 @@ and its result is recorded; anything else is listed as not verified.
 | Docker and Portainer versions | Not yet qualified | [0001](decisions/0001-implementation.md) | Open. Qualify during T21. |
 | Capacity | Not claimed. Test fixture only: 2 CPUs, 2 GiB RAM, 1 GiB free storage, 1,000 notes up to 10 KiB, five clients | [0001](decisions/0001-implementation.md) | Open. Measure before any claim. |
 | Registry | `ghcr.io/cristianscaueru/paperclip` (proposed) | [0001](decisions/0001-implementation.md) | Not published. Release is manual after qualification. |
-| Licence | Not selected | [0001](decisions/0001-implementation.md) | Open. Maintainer decision before release. |
+| Licence | MIT | [`LICENSE`](../LICENSE), [README](../README.md#license) | Selected and present in the repository. |
 | Browsers for users | Not specified | none | Not verified beyond the CI Chromium run. |
 
 ## Not supported in version 1
