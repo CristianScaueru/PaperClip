@@ -30,18 +30,30 @@ def main():
                            max_request_body_size=2_097_153, channel_timeout=10,
                            ident='PaperClip', expose_tracebacks=False)
     threading.Thread(target=app.probe_loop, daemon=True).start()
+    finished = threading.Event()
+
+    def finish_shutdown():
+        # Listener stays open while in-flight requests drain, so new writes get 503
+        # rather than connection refused. Only the event loop below closes sockets:
+        # closing them from this thread while select() runs raises EBADF.
+        if not app.drain(timeout=10):
+            logging.warning('shutdown: requests still active after 10 s; closing anyway')
+        finished.set()
+
     def stop(signum, frame):
-        app.stopping.set()
-        # close listener, drain application workers; supervisor retains 30s grace.
-        server.close()
-        server.task_dispatcher.shutdown(cancel_pending=True, timeout=10)
-        store.close()
-        raise SystemExit(0)
+        app.stopping.set()  # writes now answer 503 (ready() is false)
+        threading.Thread(target=finish_shutdown, daemon=True).start()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     try:
-        server.run()
+        # Same loop waitress's run() uses (pinned waitress==3.0.2 keeps the map in `_map`).
+        while not finished.is_set():
+            server.asyncore.loop(timeout=0.5, map=server._map, count=1)
     finally:
+        # Stop the worker pool after its threads finish their responses. Sockets are not
+        # closed here: closing the wake-up pipe under a worker raises EBADF in its logs.
+        # Process exit releases them.
+        server.task_dispatcher.shutdown(cancel_pending=True, timeout=10)
         app.stopping.set()
         store.close()
 
