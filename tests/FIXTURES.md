@@ -2,8 +2,11 @@
 
 Every fixture the test suites create, where it lives and how it is removed. Tests never
 use a retained operator volume. The cleanup guard in `tests/fixture_guard.py` refuses
-any path outside the system temporary directory and any path overlapping `/data` or the
-configured `PAPERCLIP_DATA_DIR`.
+any path outside the system temporary directory, any path overlapping `/data` or the
+configured `PAPERCLIP_DATA_DIR`, and any path overlapping the source tree (the repository
+root), even when the checkout itself lies under the temporary directory. The guard's unit
+tests in `tests/test_fixture_guard.py` run against throwaway copies, so a regression in the
+guard cannot delete a real checkout.
 
 | Fixture | Created by | Location | Cleanup |
 | --- | --- | --- | --- |
