@@ -44,6 +44,8 @@ Forwarding headers alone cannot establish trusted origin. Unknown response field
 - [ ] Allowed browser preflight and writes succeed with required headers; disallowed/null origins return 403 and change nothing; no-Origin CRUD remains possible.
 - [ ] All defined 400/403/404/405/406/409/412/413/415/422/428/500/503/507 paths use safe documented errors; API misses never return HTML.
 
+QA (LOC-19, branch head 7d4d165): criterion 3 now passes on the branch. `test_T06_search_excerpt_present_only_when_body_matches` (D1) and `test_T06_missing_note_error_carries_collection_navigation_link` (D2) pass. The evidence supports ticking criteria 1 to 3. **Not ticked**, per the Lead's condition on D1, D2, D5 and D6: D5 and D6 are open as described in `T01-decisions.md` and `T02-tooling.md`.
+
 ## Verification evidence and completion checklist
 
 - [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
