@@ -84,7 +84,7 @@ class App:
                 headers['Vary'] = 'Origin'
                 if supplied_origin:
                     if supplied_origin not in self.origins:
-                        raise Problem(403, 'origin_not_allowed', 'Origin not allowed.')
+                        raise Problem(403, 'origin_not_allowed', 'Origin not allowed. Operator: add this exact origin to PAPERCLIP_PUBLIC_ORIGIN or PAPERCLIP_CORS_ALLOWED_ORIGINS.')
                     headers.update({'Access-Control-Allow-Origin': supplied_origin,
                                     'Access-Control-Expose-Headers': 'ETag, Location, Retry-After'})
                 accept = env.get('HTTP_ACCEPT', '*/*')
@@ -187,6 +187,8 @@ class App:
             row = self.store.read(lambda conn: self.get(conn, kind, resource_id))
             return 200, representation(row, kind), {'ETag': tag(row)}
         if not self.ready():
+            if self.stopping.is_set():
+                raise Problem(503, 'temporarily_unavailable', 'Service is shutting down. Retry later.')
             raise Problem(503, 'storage_unavailable', 'Service is not ready for writes.')
         data = None
         if method in ('POST', 'PUT'):
