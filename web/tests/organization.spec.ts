@@ -160,13 +160,16 @@ test('O08 an empty result offers Clear search; a failed search offers Retry and 
   await page.goto('/');
   await searchFor(page, token);
   await expect(page.getByRole('heading', {name: `No notes match “${token}”`})).toBeVisible();
+  await page.getByRole('button', {name: 'Edit search', exact: true}).click();
+  await expect(page.getByLabel('Search all notes', {exact: true})).toBeFocused();
+  await expect(page.getByLabel('Search all notes', {exact: true})).toHaveValue(token);
   await page.getByRole('button', {name: 'Clear search', exact: true}).click();
   await expect(h1(page, 'All notes')).toBeVisible();
 
   await searchFor(page, 'kept query');
   await page.route(/\/api\/v1\/search(\?.*)?$/, route => route.fulfill({status: 500, contentType: 'text/html', body: '<html>oops</html>'}));
   await searchFor(page, 'failing query');
-  const alert = page.getByRole('alert').filter({hasText: 'Notes unavailable'});
+  const alert = page.getByRole('alert').filter({hasText: 'Could not load notes'});
   await expect(alert).toBeVisible();
   await expect(page.getByText(/No notes match/)).toHaveCount(0);
   await expect(page.getByLabel('Search all notes', {exact: true})).toHaveValue('failing query');
@@ -175,18 +178,75 @@ test('O08 an empty result offers Clear search; a failed search offers Retry and 
   await expect(page.getByLabel('Search all notes', {exact: true})).toHaveValue('failing query');
 });
 
-test('O09 Back to results keeps the query; the direct URL opens the same note independently', async ({page, request}) => {
+test('O09 Back to results keeps the query and the loaded position; the direct URL opens the same note independently', async ({page, request}) => {
   const token = unique('Return');
-  const note = await createNoteApi(request, `${token} item`, 'return body');
+  // Created first, so it is the oldest match and sits past the first page of 50.
+  const note = await createNoteApi(request, `${token} far item`, 'return body');
+  for (let i = 0; i < 50; i += 1) await createNoteApi(request, `${token} near ${i}`, 'return body');
   await page.goto('/');
   await searchFor(page, token);
-  await page.locator('.note-card').filter({hasText: `${token} item`}).click();
-  await expect(title(page)).toHaveValue(`${token} item`);
+  await expect(page.locator('.note-card')).toHaveCount(50);
+  await page.getByRole('button', {name: 'Load more', exact: true}).click();
+  await expect(page.locator('.note-card')).toHaveCount(51);
+  await page.locator('.note-card').filter({hasText: `${token} far item`}).click();
+  await expect(title(page)).toHaveValue(`${token} far item`);
   await page.getByRole('button', {name: /Back to results/}).click();
   await expect(h1(page, `Search: ${token}`)).toBeVisible();
   await expect(page.getByLabel('Search all notes', {exact: true})).toHaveValue(token);
+  // The second page is still loaded: the position is kept, not reset to the first 50.
+  await expect(page.locator('.note-card')).toHaveCount(51);
+  await expect(page.locator('.note-card').filter({hasText: `${token} far item`})).toHaveCount(1);
+  // Browser Back from an opened note keeps the same position too.
+  await page.locator('.note-card').filter({hasText: `${token} far item`}).click();
+  await expect(title(page)).toHaveValue(`${token} far item`);
+  await page.goBack();
+  await expect(page.locator('.note-card')).toHaveCount(51);
+  await expect(page.getByLabel('Search all notes', {exact: true})).toHaveValue(token);
   await page.goto(`/notes/${note.id}`);
-  await expect(title(page)).toHaveValue(`${token} item`);
+  await expect(title(page)).toHaveValue(`${token} far item`);
+});
+
+test('G3 list rows show the last-modified date and time, so duplicate titles can be told apart', async ({page, request}) => {
+  const token = unique('Stamped');
+  const first = await createNoteApi(request, `${token} same`, 'one');
+  const second = await createNoteApi(request, `${token} same`, 'two');
+  await page.goto('/');
+  await searchFor(page, token);
+  await expect(page.locator('.note-card')).toHaveCount(2);
+  for (const created of [first, second]) {
+    const updatedAt = (await getNote(request, created.id)).body.updatedAt as string;
+    const expected = await page.evaluate(ts => new Date(ts).toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}), updatedAt);
+    await expect(page.locator(`.note-card[data-id="${created.id}"] small`)).toContainText(expected);
+  }
+});
+
+test('G4 renaming the folder you are viewing keeps you on it under its new name; removal is what leaves it', async ({page, request}) => {
+  const folder = await createFolderApi(request, unique('Rename in place'));
+  const renamed = unique('Renamed in place');
+  await page.goto(`/?folder=${folder.id}`);
+  await expect(h1(page, folder.name)).toBeVisible();
+  await page.getByRole('button', {name: `Rename ${folder.name}`, exact: true}).click();
+  await page.getByLabel('Folder name').fill(renamed);
+  await dialog(page).getByRole('button', {name: 'Rename folder', exact: true}).click();
+  await expect(dialog(page)).toHaveCount(0);
+  await expect(h1(page, renamed)).toBeVisible();
+  await expect(h1(page, 'All notes')).toHaveCount(0);
+  await expect(page).toHaveURL(new RegExp(`folder=${folder.id}$`));
+  await expect(page.getByRole('button', {name: renamed, exact: true})).toHaveAttribute('aria-current', 'page');
+});
+
+test('G7 deleting a note that is already gone reports it as no longer available, not as deleted', async ({page, request}) => {
+  const note = await createNoteApi(request, unique('Already gone'), 'body');
+  await page.goto(`/notes/${note.id}`);
+  await expect(title(page)).toHaveValue(/Already gone/);
+  // Another writer deletes it after this page loaded.
+  const etag = (await request.get(`/api/v1/notes/${note.id}`)).headers()['etag'];
+  expect((await request.delete(`/api/v1/notes/${note.id}`, {headers: {'If-Match': etag}})).status()).toBe(204);
+  await page.getByRole('button', {name: 'Delete note', exact: true}).click();
+  await dialog(page).getByRole('button', {name: 'Delete permanently', exact: true}).click();
+  await expect(page.getByRole('status').filter({hasText: 'Note no longer available.'})).toBeVisible();
+  await expect(page.getByRole('status').filter({hasText: 'Note deleted'})).toHaveCount(0);
+  expect((await getNote(request, note.id)).status).toBe(404);
 });
 
 test('O10 Cancel and Escape on Delete keep the note, its folder and unsaved edits', async ({page, request}) => {
