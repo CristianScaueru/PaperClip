@@ -9,7 +9,7 @@ configured `PAPERCLIP_DATA_DIR`.
 | --- | --- | --- | --- |
 | Store directory with `initialized.json` and `paperclip.sqlite3` | `tests/test_api.py`, `tests/test_task_acceptance.py`, `tests/test_integration_client.py` | `tempfile.TemporaryDirectory()` | Removed by `TemporaryDirectory` at teardown. |
 | Web assets stub (`index.html`) | Same tests as above | Inside the temporary directory | Removed with its parent. |
-| Child server data directory (`data/`, `web/`) | `T17Shutdown` in `tests/test_task_acceptance.py` | `tempfile.mkdtemp()` | Not yet removed by the test; relies on the OS temporary cleanup. Open: wire through `remove_tree`. |
+| Child server data directory (`data/`, `web/`) | `T17Shutdown` in `tests/test_task_acceptance.py` | `tempfile.mkdtemp()` | Removed through `remove_tree` (`tests/fixture_guard.py`) by `addCleanup` in the test, after the child server has exited. |
 | Forced-kill child store | `T04ForcedKill` in `tests/test_task_acceptance.py` | Inside the temporary directory | Removed with the harness directory. |
 | Disposable notes and folders from the smoke script | `examples/python_client/smoke.py` | Created via the API against the target instance, names start with `Smoke <tag>` | The script deletes exactly what it created, in reverse order. It never lists or deletes existing data. |
 | Real-socket test server | `RealHttpTests` in `tests/test_integration_client.py` | Loopback port chosen by the OS | Server shut down and store closed in `finally`. |
