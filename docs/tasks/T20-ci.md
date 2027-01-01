@@ -1,6 +1,6 @@
 # T20 — Automate checks and candidate release evidence
 
-- [ ] Planned; not started.
+- [ ] In progress. The CI workflows run on PR #4; the release-candidate publish path is deliberately not exercised.
 
 ## Goal
 
@@ -39,13 +39,13 @@ Unavailable platform or unsupported architecture is an explicit failed/missing g
 
 ## Acceptance criteria and tests
 
-- [ ] A deliberately failing contract check blocks candidate qualification; documentation links and dependency cycles are checked.
-- [ ] Re-running on clean checkout produces an attributable candidate digest and reproducible check commands.
-- [ ] Artifacts contain source/digest/versions/fixtures and outcomes; release promotion waits for full T21 evidence.
+- [ ] A deliberately failing contract check blocks candidate qualification; documentation links and dependency cycles are checked. **Partly done.** Links are checked by `tests/docs/check_links.py` (CI job "Markdown links and deployment template contract"). The stack contract is checked by `tests/deployment/check_stack.py`. Not verified: dependency-cycle checks, because the docs have no dependency-graph checker. Not verified: that a failing contract check blocks qualification. Manual step: on a throwaway branch, break one line in `deploy/portainer/paperclip-stack.yml`, open a PR, and confirm the "repository-checks" job fails and `release-candidate` stops at `qualify`.
+- [ ] Re-running on clean checkout produces an attributable candidate digest and reproducible check commands. **Done for reproducible commands:** the container job builds from a clean checkout with `--build-arg PAPERCLIP_REVISION=${{ github.sha }}` and runs the commands in `tests/container/`. The `docker build` step is named `paperclip:ci`. Attributable published digest: not verifiable here. It is produced only by a manual `release-candidate` run with `publish: true` (CI does not publish).
+- [ ] Artifacts contain source/digest/versions/fixtures and outcomes; release promotion waits for full T21 evidence. **Not complete.** Job logs contain the outcomes and the source revision, but no artifact with digest and versions is uploaded yet. Release promotion is blocked by T21 by design. Manual step once T21 is done: a release run with `publish: true` writes the digest to the job summary, then record it in `docs/deployment.md`.
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision 081e408; CI run [53203420726](https://github.com/CristianScaueru/PaperClip/actions/runs/53203420726) on revision 081e408 (PR #4). Jobs: API unit tests, Markdown links and deployment template contract, Container image checks, Web build and browser tests: all success.
 - [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
 - [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
 - [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
