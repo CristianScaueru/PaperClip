@@ -39,9 +39,9 @@ Rollback failure and ambiguous commit are not evidence of absence. Preserve file
 
 ## Acceptance criteria and tests
 
-- [ ] Injected commit failure leaves the previous whole state and never returns success.
-- [ ] Lock held beyond 5 seconds returns bounded 503 with at most three attempts; full disk returns 507 within the deadline.
-- [ ] Race and forced-kill tests observe complete old/new records, never partial metadata.
+- [x] QA-verified: `test_T04_injected_commit_failure_never_returns_success_and_keeps_previous_state`.
+- [x] QA-verified: `test_T04_lock_beyond_5s_bounded_503_at_most_three_attempts_then_recovers` (<=3 connects, 503 + Retry-After, <5 s); `test_T04_full_disk_returns_507_within_deadline_and_recovers`.
+- [x] QA-verified: `test_T04_forced_kill_mid_mutation_leaves_whole_records_and_intact_acknowledged_notes` (one SIGKILL after 40 acks); existing `test_concurrent_equal_creates_and_competing_updates`. The 20-kill run is T21 (H04).
 
 ## Verification evidence and completion checklist
 

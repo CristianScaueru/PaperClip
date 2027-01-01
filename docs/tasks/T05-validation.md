@@ -40,9 +40,9 @@ Combining characters and astral characters count as code points, not bytes or UT
 
 ## Acceptance criteria and tests
 
-- [ ] Test exact and one-over bounds for all three limits, multibyte/astral input and escaped JSON expansion; no truncation or partial mutation.
-- [ ] Blank titles canonicalize; whitespace and Markdown source round-trip; invalid title newlines are rejected.
-- [ ] Straße folds consistently with STRASSE; folder Work and “ work ” conflict; punctuation and internal query spaces remain literal.
+- [x] QA-verified: `test_T05_content_exact_1MiB_accepted_and_one_byte_over_rejected_without_mutation`; `test_T05_multibyte_content_exact_and_one_over_1MiB_utf8`; `test_T05_transport_body_exactly_2MiB_accepted_and_one_over_413`; existing `test_validation_atomicity_and_transport` (200/201 astral titles).
+- [x] QA-verified: `test_T05_blank_and_whitespace_titles_canonicalize_and_source_round_trips`; `test_T05_invalid_title_line_separators_rejected`.
+- [x] QA-verified: `test_T05_folder_name_casefold_conflict_and_literal_spaces_and_punctuation`; existing `test_folders_moves_search_and_membership_preservation` (Straße/STRASSE, `a*b`).
 
 ## Verification evidence and completion checklist
 
