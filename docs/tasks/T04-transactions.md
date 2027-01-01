@@ -1,0 +1,53 @@
+# T04 — Implement durable mutation and bounded failure handling
+
+- [ ] Planned; not started.
+
+## Goal
+
+Make successful mutations atomic and storage failures bounded and recognizable.
+
+## Sources and principles
+
+- [Source definition](../self-hosting.md#health-shutdown-and-bounded-recovery)
+- [Source definition](../self-hosting.md#flow-9--restart-or-recover-after-failure)
+
+Principles: [EP-04](../engineering-principles.md#ep-04), [EP-09](../engineering-principles.md#ep-09). See [scenario traceability](traceability.md) for exact acceptance ownership.
+
+## Prerequisites
+
+[T03](T03-storage.md). All listed dependencies must pass their exit criteria.
+
+## Proposed affected paths
+
+`api/storage/transactions/, api/errors/, tests/storage/`. These are proposed implementation locations, not existing artifacts or technology selections.
+
+## Implementation steps
+
+1. Centralize transactions and commit acknowledgement; update title/body/revision/time/membership or index together as applicable.
+2. Enforce a total 5-second mutation deadline, at most three attempts and 2 seconds aggregate busy wait, including backoff.
+3. Retry only transient lock contention after confirmed rollback; never retry full disks, corruption, permission faults or ambiguous commits.
+4. Map full disk to 507 storage_full, exhausted busy to 503 database_busy with Retry-After: 1, unavailable storage to 503 storage_unavailable.
+5. Expose fault hooks in test builds for before/after commit, busy waits and process termination; ensure production logging excludes note content.
+
+## Data, API and UI contract
+
+No successful HTTP result can precede successful commit. A lost response after commit remains uncertain to the client.
+
+## Edge cases and failure handling
+
+Rollback failure and ambiguous commit are not evidence of absence. Preserve files and mark storage unhealthy; no destructive repair.
+
+## Acceptance criteria and tests
+
+- [ ] Injected commit failure leaves the previous whole state and never returns success.
+- [ ] Lock held beyond 5 seconds returns bounded 503 with at most three attempts; full disk returns 507 within the deadline.
+- [ ] Race and forced-kill tests observe complete old/new records, never partial metadata.
+
+## Verification evidence and completion checklist
+
+- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
+- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
+- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
+- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+
+[Back to roadmap](README.md)

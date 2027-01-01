@@ -30,3 +30,7 @@ Ideas and contributions are welcome through repository issues and pull requests.
 ## License
 
 No license has been selected yet.
+
+## Engineering and implementation backlog
+
+Read the [engineering principles](docs/engineering-principles.md), [ordered implementation tasks](docs/tasks/README.md) and [acceptance traceability](docs/tasks/traceability.md). These are planned documentation, not implemented features or working installation instructions.
