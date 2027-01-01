@@ -1,58 +1,27 @@
 # PaperClip
 
-A small, self-hosted note-taking app inspired by Notion.
+A small, self-hosted notes app for Markdown writing, live preview, folders, search and straightforward integrations.
 
-PaperClip aims to provide a simple place to write and organize notes while keeping control of your data on infrastructure you own.
+**Status: product definition only.** There is no runnable application, API, Dockerfile, deployment template or runtime test suite yet. The documentation describes requirements for the first version, not implemented features.
 
-## Project status
+Start with the [product definition and nine main flows](docs/README.md). Detailed definitions cover:
 
-This project is at the concept stage. The repository currently contains this README only; there is no runnable application, deployment configuration, or test suite yet. Features below describe the proposed direction, not existing functionality.
+- [Writing and editing notes](docs/writing-notes.md)
+- [Organizing, finding and deleting notes](docs/organizing-notes.md)
+- [Integrations through the REST API](docs/integrations.md)
+- [Self-hosting and SQLite persistence](docs/self-hosting.md)
 
-## What we want to build
+## First-version scope
 
-A lightweight web app for personal notes, ideas, and everyday documentation. The focus is a straightforward writing experience and easy self-hosting.
+Create notes, edit Markdown with live preview, explicitly save/reopen, organize in flat folders, search saved titles/content, and permanently delete with confirmation. External tools use the same separate REST API with HATEOAS as the web app. React/TypeScript is preferred for the frontend; the API language remains undecided.
 
-### Proposed first version
+SQLite stores notes and folders. The complete data directory must live on a mounted, retained volume so acknowledged saves survive restarts and container replacement. One root Dockerfile must produce a runnable image containing both API and built web app. A documented Portainer template is the proposed one-button deployment path after prerequisites; neither artifact exists yet.
 
-- Create, edit, and delete notes.
-- Format note content with headings, lists, links, and basic text styling.
-- Organize notes into pages or folders.
-- Search notes by title and content.
-- Save notes persistently across restarts.
-- Run the app on your own server with documented setup and backup steps.
-
-The initial scope is personal note-taking. Advanced databases, real-time collaboration, and integrations can be considered later.
-
-## Self-hosting goals
-
-The intended deployment should be small and easy to maintain, with:
-
-- A browser-based interface.
-- Persistent storage under the operator's control.
-- A documented way to back up and restore notes.
-- A simple installation process, ideally using containers.
-- Authentication before the app is made available beyond a trusted local environment.
-
-The technology stack, storage format, and deployment method have not been selected.
+There is **no built-in authentication or backup/restore feature**. Anyone who can reach the API can read and change the notes. Use a trusted private environment or independently configured access controls. A mounted volume does not protect against disk loss, and a single instance does not provide high availability. Trash/history, real-time collaboration and advanced databases are outside this version.
 
 ## Getting started
 
-There is no app to install or run yet. To obtain the project documentation:
-
-```sh
-git clone https://github.com/CristianScaueru/PaperClip.git
-cd PaperClip
-```
-
-Development and self-hosting commands will be added when the application is implemented.
-
-## Next steps
-
-1. Choose the smallest suitable frontend, backend, and storage stack.
-2. Build the core note creation, editing, and persistence flow.
-3. Add organization and search.
-4. Add access control, deployment configuration, and backup instructions.
-5. Verify that notes survive restarts and can be restored from a backup.
+For now, review the linked definitions and acceptance criteria. There are no working installation commands. Remaining technology and release decisions are listed in the [product definition](docs/README.md#remaining-decisions-and-implementation-gates).
 
 ## Contributing
 

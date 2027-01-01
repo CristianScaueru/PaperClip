@@ -17,7 +17,7 @@ All navigation and mutations must be keyboard accessible. Show loading, empty, a
 **Choice: folders, with one level and one membership per note.** Notes are documents, not containers for child pages. There are no nested folders, tags, multiple-folder membership, or custom ordering in v1.
 
 - The sidebar always offers **All notes**, **Unfiled**, and the folder list. All notes is an aggregate view; Unfiled means the note has no assigned folder, not a second organization model.
-- Folder names are trimmed, nonempty, and unique without regard to case. Reject duplicates and names reserved for All notes and Unfiled with a helpful inline message. Folder names are labels, never filesystem paths.
+- Folder names are trimmed, nonempty, at most 200 Unicode code points, and unique using Unicode case folding. Reject duplicates and names reserved for All notes and Unfiled with a helpful inline message. Folder names are labels, never filesystem paths.
 - A user creates a folder from the sidebar, then opens its empty list. Show “No notes in this folder” with a Create note action. New notes created there inherit that folder; notes created from All notes or Unfiled start Unfiled.
 - From an open note, a folder selector shows its current location. Choose a folder or Unfiled and confirm the move. After success, update membership without changing the note's content or identity. Keep the note open and update its location indicator.
 - Users can rename folders. Renaming changes the label everywhere without changing membership or breaking note links.

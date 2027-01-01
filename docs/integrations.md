@@ -4,7 +4,7 @@ Status: proposed v1 product contract for flow 7. All paths, payloads, settings a
 
 ## Scope and boundary
 
-An external client can discover, list, read, create, edit and permanently delete notes without using the web app. The React/TypeScript web app consumes exactly the same HTTP contract. It owns editing, sanitized Markdown live preview and interaction state; the separate API owns validation, concurrency, persistence and resource links. Clients never open SQLite directly or depend on server source code, HTML pages or UI routes.
+An external client can discover, list, read, create, edit and permanently delete notes without using the web app. The web app, preferably React/TypeScript, consumes exactly the same HTTP contract. It owns editing, sanitized Markdown live preview and interaction state; the separate API owns validation, concurrency, persistence and resource links. Clients never open SQLite directly or depend on server source code, HTML pages or UI routes.
 
 A single Dockerfile must produce a runnable image containing the API and built web app. Separate API and web-app boundaries do not require separate containers: the default deployment can serve the app at `/` and route `/api/` to the API on the same origin. A separately hosted frontend uses a configured API entry URL and the CORS policy below. One-button deployment must provision and mount a persistent directory for SQLite, including its journal/WAL files, outside the replaceable container layer. Success is acknowledged only after the database transaction commits. Container replacement with the same volume preserves notes; a single instance does not provide high availability or protection against lost disks. There is no backup/restore feature.
 
@@ -25,7 +25,7 @@ The only configured starting URL is `https://notes.example.test/api/`. The hostn
 }
 ```
 
-`links` is the v1 HATEOAS format. Each link has a relation name, URI reference and HTTP method. Clients resolve `href` against the URL of the response, including any deployment prefix; servers must generate links for the configured public base path. Clients follow links instead of constructing resource paths. They still implement the documented request schemas and relation semantics: this is not an arbitrary form-description protocol. Unknown response fields and unknown relations are ignored. Known required fields missing from a response are a protocol error. Clients should refuse unexpected cross-origin links unless that destination is explicitly trusted.
+`links` is the v1 HATEOAS format. Each link has a relation name, URI reference and HTTP method. Clients resolve `href` against the URL of the response, using the configured public origin; v1 supports origin-root deployment only. Clients follow links instead of constructing resource paths. They still implement the documented request schemas and relation semantics: this is not an arbitrary form-description protocol. Unknown response fields and unknown relations are ignored. Known required fields missing from a response are a protocol error. Clients should refuse unexpected cross-origin links unless that destination is explicitly trusted.
 
 | Relation | Appears on | Meaning |
 | --- | --- | --- |
@@ -53,13 +53,14 @@ These are contract-defined relation names. Links describe available operations, 
 | `/api/v1/notes/{id}` | DELETE | `204`, empty body |
 | API resources | OPTIONS | `204`, supported methods and applicable CORS headers |
 
-Unsupported methods, including PATCH, return `405` with `Allow`. Collection GET accepts only `limit` and `cursor`; unsupported query parameters return `400`. No search or folder contract is introduced by this flow.
+Unsupported methods, including PATCH, return `405` with `Allow`. Collection GET accepts only `limit` and `cursor`; unsupported query parameters return `400`. Search and folder navigation use the additional resources below; the unfiltered integration listing keeps its immutable creation order.
 
 Full note example, with HTTP header `ETag: "n_01-r1"`:
 
 ```json
 {
   "id": "n_01",
+  "folderId": null,
   "title": "Shopping",
   "content": "# Shopping\n\n- Tea\n",
   "createdAt": "2027-01-01T12:00:00Z",
@@ -73,17 +74,29 @@ Full note example, with HTTP header `ETag: "n_01-r1"`:
 }
 ```
 
-IDs are opaque, server-generated, immutable and never reused. Timestamps are server-generated UTC RFC 3339 values; clients must not use their precision as revision checks. Title is plain text, content is Markdown source (not rendered HTML). The server preserves supplied text and newlines; clients render Markdown with raw HTML disabled or sanitized and unsafe URL schemes removed. Duplicate titles are allowed.
+IDs are opaque, server-generated, immutable and never reused. Timestamps are server-generated UTC RFC 3339 values; clients must not use their precision as revision checks. Title is plain text, content is Markdown source (not rendered HTML). The server trims title edges and substitutes `Untitled note` for a blank title. It preserves Markdown source, allowing LF line-ending normalization. Clients disable raw HTML and sanitize generated markup, using the [writing definition](writing-notes.md) for links and inert images. Duplicate titles are allowed.
 
-POST and PUT both require exactly these editable fields:
+POST and PUT require these text fields (POST also permits folderId as defined below):
 
 ```json
 {"title": "Shopping", "content": "# Shopping\n\n- Tea\n"}
 ```
 
-PUT is full replacement of editable fields, never a partial update. Missing, null, non-string, read-only or unknown fields are rejected. `title` must contain at least one non-whitespace character and be at most 200 Unicode code points. `content` may be empty and is limited to 1,048,576 UTF-8 bytes. The entire encoded request body is limited to 2,097,152 bytes (including JSON escaping). Exceeding the transport body limit returns `413`; field violations return `422`. No silent truncation or title normalization occurs. Malformed JSON or duplicate object keys return `400`. Validation and mutation are atomic: an invalid request changes nothing.
+PUT is full replacement of editable fields, never a partial update. Missing, null, non-string, read-only or unknown fields are rejected. `title` must be single-line and, after trimming and blank-title substitution, at most 200 Unicode code points. `content` may be empty and is limited to 1,048,576 UTF-8 bytes. The entire encoded request body is limited to 2,097,152 bytes (including JSON escaping). Exceeding the transport body limit returns `413`; field violations return `422`. No silent truncation occurs; the response returns the canonical title. Malformed JSON or duplicate object keys return `400`. Validation and mutation are atomic: an invalid request changes nothing.
 
 Deletion is permanent, with no trash, undo or restore endpoint. Subsequent reads return `404`; deleting an already absent note also returns `404`.
+
+## Folder and search boundary
+
+The web app must implement flows 4–6 through this same public API. Their behavioral rules are in [organizing notes](organizing-notes.md). The following extends the core CRUD contract; these are requirements, not implemented endpoints.
+
+- Discovery also includes `folders` (GET `/api/v1/folders`), `create-folder` (POST that collection), and `search` (GET `/api/v1/search`). Folder representations expose `self`, `edit`, `delete`, and `notes`; collection navigation exposes `first`, `next`, and `item` as applicable. Search accepts a URL-encoded `q` parameter on the discovered URL; its self/next links retain the query.
+- Folder POST/PUT bodies are exactly `{ "name": "Work" }`. Names trim edges, use Unicode case folding for uniqueness, and reject blank/reserved names. Set a 200-code-point name limit. Folders have immutable IDs and strong ETags; PUT/DELETE require If-Match. Duplicate names or deleting a nonempty folder return `409`. Missing resources return `404`. Keyed folder creation follows the same 24-hour create rules, scoped separately from notes.
+- GET `/api/v1/folders/{id}/notes` lists members. GET `/api/v1/search?q=...` searches saved titles and Markdown using the literal Unicode case-folded substring rules. An empty query returns All notes. GET `/api/v1/search?scope=unfiled` returns Unfiled. `scope` is optional and only accepts `all` (default) or `unfiled`; normal UI search always uses `all`. Discovery exposes an `unfiled` link to this view.
+- Full notes and summaries include `folderId` (null for Unfiled). POST accepts optional `folderId`, default null. PUT replaces title/content and preserves membership; a separate `move` link (PUT `/api/v1/notes/{id}/folder`, body exactly `{ "folderId": null }` or a folder ID) changes only membership, requires the note ETag, and advances its revision and updatedAt. All changes validate membership atomically; a missing target returns `404`, not implicit folder creation. Key equality on note creation includes the supplied folderId, with omission equivalent to null.
+- Folder/search lists support limit/cursor with the same bounds as notes. Folder lists use case-folded name then ID; UI note/search lists use updatedAt descending then ID ascending. Cursors include their query/filter/order values; reject mismatched context with `400`. These mutable lists are not snapshots: concurrent moves, edits, or renames may cause repeats or omissions; deduplicate IDs and refresh after mutations. The core notes listing retains createdAt ascending ordering for integration traversal.
+- All note results carry a self link; search results also include a plain-text excerpt when a body match exists. Missing-note errors include a `collection` navigation link without deleted content. Mutation responses and errors use the same commit, concurrency, retry and storage guarantees as core CRUD.
+- Acceptance: a client using only discovery and returned links can create a folder, create a note in it, find the note by body text, move it to Unfiled, and remove the now-empty folder. Competing moves/edits reject stale revisions; nonempty removal changes nothing. Web and API clients observe identical membership and search results after reload.
 
 ## Pagination
 
@@ -94,6 +107,7 @@ Deletion is permanent, with no trash, undo or restore endpoint. Subsequent reads
   "items": [
     {
       "id": "n_01",
+      "folderId": null,
       "title": "Shopping",
       "createdAt": "2027-01-01T12:00:00Z",
       "updatedAt": "2027-01-01T12:00:00Z",
@@ -120,7 +134,7 @@ Each note representation has a strong, opaque ETag identifying its current revis
 
 On `412`, retrieve the note again, preserve the local draft, and ask the user to reconcile or have the external integration explicitly resolve the conflict. Do not silently fetch a new tag and replay a stale overwrite. A missing note must not be recreated implicitly.
 
-POST requires `Idempotency-Key`, an opaque client-generated unique value of 16–128 ASCII letters, digits, hyphens or underscores. Missing/invalid keys return `400`. Persist the key, exact decoded title/content values, created resource reference and original `201` response (body, Location and ETag) atomically with the note. Keys are scoped to POST notes on this instance and retained for at least 24 hours, surviving restart. During retention, a repeated key with the same field values replays the original response without a second insert; different values return `409`. JSON whitespace and object-key order do not change equality. Concurrent equal requests serialize into one creation; a busy database may instead return `503` without a second creation. Replayed responses can describe an older revision or a since-deleted note: GET the Location for current state; never recreate it from a replay. After retention expires, deduplication is not guaranteed, so clients must stop automatic POST retries after 24 hours from their first attempt.
+POST requires `Idempotency-Key`, an opaque client-generated unique value of 16–128 ASCII letters, digits, hyphens or underscores. Missing/invalid keys return `400`. Persist the key, exact decoded title/content values and effective folderId, created resource reference and original `201` response (body, Location and ETag) atomically with the note. Keys are scoped to POST notes on this instance and retained for at least 24 hours, surviving restart. During retention, a repeated key with the same field values (including effective folderId) replays the original response without a second insert; different values return `409`. JSON whitespace and object-key order do not change equality. Concurrent equal requests serialize into one creation; a busy database may instead return `503` without a second creation. Replayed responses can describe an older revision or a since-deleted note: GET the Location for current state; never recreate it from a replay. After retention expires, deduplication is not guaranteed, so clients must stop automatic POST retries after 24 hours from their first attempt.
 
 | Situation | Client action |
 | --- | --- |
@@ -132,11 +146,11 @@ POST requires `Idempotency-Key`, an opaque client-generated unique value of 16�
 | `409`, `412` | Resolve key misuse or revision conflict; do not automatically overwrite |
 | `500` | Surface failure; reconcile ambiguous writes before any retry |
 
-Use at most three automatic retries, starting at roughly one second and doubling, with jitter. Honor `Retry-After` when present. A failed network response does not prove the mutation failed. SQLite contention returns `503` with a short `Retry-After` after a bounded wait; unavailable storage returns `503` where recoverable and otherwise `500`. Never acknowledge success on a failed commit. A restart may interrupt requests; client reconciliation handles uncertain outcomes. Logs identify requests without recording note contents or exposing storage paths in responses.
+External clients may use at most three automatic retries for eligible GETs and identical keyed creates within retention, starting at roughly one second and doubling, with jitter. The web editor uses explicit user-triggered write retries only. Updates and deletes always reconcile first. Honor `Retry-After` when present. A failed network response does not prove the mutation failed. SQLite contention returns `503 database_busy` with `Retry-After: 1`; unavailable storage returns `503 storage_unavailable`; full disks return `507 storage_full`. Follow the [hosting budgets](self-hosting.md): 5-second mutation deadline, at most three transaction attempts, and 2 seconds aggregate busy wait. Only confirmed rollback after transient contention permits a transaction retry. Never acknowledge success on a failed commit. A restart may interrupt requests; client reconciliation handles uncertain outcomes. Logs identify requests without recording note contents or exposing storage paths in responses.
 
 ## Errors
 
-Errors use `Content-Type: application/problem+json` and the actual HTTP status. `type` is `about:blank` in v1; `code` is the stable machine-readable discriminator. `detail` is a safe human explanation, not a stack trace. `requestId` is an opaque diagnostic reference. `errors` is present only for field validation, with JSON Pointer field paths.
+Errors use `Content-Type: application/problem+json` and the actual HTTP status. `type` is `about:blank` in v1; `code` is the stable machine-readable discriminator. `detail` is a safe human explanation, not a stack trace. `requestId` is an opaque diagnostic reference. `retryable` is a required boolean indicating whether later retry after recovery may help; it never authorizes blind write replay. `errors` is present only for field validation, with JSON Pointer field paths.
 
 ```json
 {
@@ -146,7 +160,8 @@ Errors use `Content-Type: application/problem+json` and the actual HTTP status. 
   "code": "validation_failed",
   "detail": "Correct the listed fields.",
   "requestId": "req-example",
-  "errors": [{"pointer": "/title", "code": "required", "message": "Provide a non-blank title."}]
+  "retryable": false,
+  "errors": [{"pointer": "/title", "code": "too_long", "message": "Use at most 200 title code points."}]
 }
 ```
 
@@ -164,7 +179,8 @@ Errors use `Content-Type: application/problem+json` and the actual HTTP status. 
 | 422 | `validation_failed` | Well-formed JSON violates note schema |
 | 428 | `precondition_required` | Missing If-Match on edit/delete |
 | 500 | `internal_error` | Unexpected or non-recoverable failure |
-| 503 | `temporarily_unavailable` | Temporary storage contention/unavailability |
+| 503 | `database_busy`, `storage_unavailable`, `temporarily_unavailable` | Bounded contention, unavailable storage, or shutdown; retry after recovery |
+| 507 | `storage_full` | Disk full; free space before retrying |
 
 Proxies may return non-JSON errors or `502`/`504`. Clients must check status and content type before parsing and show a useful connection error rather than crashing. No built-in login redirect or `401` flow is defined; an operator's external gateway may add its own requirements.
 
@@ -227,15 +243,15 @@ print("Example note deleted.")
 
 Configure the discovery URL at deployment, defaulting to `/api/` on the app origin. Use fetch with omitted credentials and a small API adapter for typed discovery, link arrays, note summaries, full notes and problem responses. Types are client-owned descriptions of JSON, not a dependency on a chosen backend language. Validate required response fields at runtime and resolve links using the response URL.
 
-Keep the note's last successful ETag alongside the editable draft. Preserve unsaved Markdown on request failure; only show saved state after a successful response. Serialize saves per note, retaining any newer edits made while a save is in flight. If autosave is used, debounce changes and send the next replacement with the last acknowledged ETag. On `412`, stop autosave and present local and remote content for reconciliation. Confirm permanent deletion in the UI. Render live preview locally with the same safe Markdown rules used for saved notes. Use cursor links for list loading, and invalidate stale list summaries after mutations. No privileged frontend-only API or direct database access exists.
+Keep the note's last successful ETag alongside the editable draft. Preserve unsaved Markdown on request failure; only show saved state after a successful response. Serialize saves per note, retaining any newer edits made while a save is in flight. There is no autosave in v1. On `412`, stop the write and present local and remote content for reconciliation. Confirm permanent deletion in the UI. Render live preview locally with the same safe Markdown rules used for saved notes. Use cursor links for list loading, and invalidate stale list summaries after mutations. No privileged frontend-only API or direct database access exists.
 
 ## Acceptance scenarios
 
 These scenarios are acceptance requirements for future implementation, not completed application tests.
 
-1. **Discovery:** Given only the entry URL, a client follows `notes` and `create-note`; all returned links resolve under the configured public base path. Unknown extra fields do not break it.
+1. **Discovery:** Given only the entry URL, a client follows `notes` and `create-note`; all returned links resolve under the configured public origin. Unknown extra fields do not break it.
 2. **CRUD:** Create valid Markdown with a unique key → `201` plus Location/ETag; GET returns identical source; PUT with that tag returns updated text/new tag; DELETE with the new tag returns `204`; later GET returns `404`.
-3. **Validation:** Missing title, null content, unknown fields and oversized content return the documented errors with no insertion or partial update. Empty content is accepted. Invalid JSON and unsupported content types are distinguished.
+3. **Validation:** Missing title, null content, unknown fields and oversized content return the documented errors with no insertion or partial update. Empty content is accepted; blank titles become `Untitled note` and title edges are trimmed. Invalid JSON and unsupported content types are distinguished.
 4. **Pagination:** With more notes than the limit, following `next` visits existing unchanged notes once in ordering-key order; the final page omits `next`. Empty collections, bad cursors, tied timestamps and deletion of a cursor boundary are covered. Concurrent changes obey the documented non-snapshot behavior.
 5. **Lost update:** Two clients read one tag; the first edit succeeds, the second gets `412` and leaves the first edit intact. Missing If-Match returns `428`; stale deletion cannot remove a newer edit.
 6. **Create retry:** Simulate loss of a `201` response, restart the API, then retry the same key and values within 24 hours: only one note exists and the original response is replayed. Different values with that key return `409`. Concurrent equal submissions cannot duplicate notes.
