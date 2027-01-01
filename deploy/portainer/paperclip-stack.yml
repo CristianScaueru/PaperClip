@@ -26,7 +26,11 @@ services:
     volumes:
       - paperclip-data:/data
     environment:
-      PAPERCLIP_PUBLIC_ORIGIN: http://localhost:8080
+      # The exact address typed in the browser (scheme, host, port; no path). The API
+      # refuses every other browser origin with 403 origin_not_allowed, so saving fails
+      # when this differs. It must equal the "Browser address" in docs/deployment.md
+      # (section 3). For LAN use, set it to the LAN address you type (section 7).
+      PAPERCLIP_PUBLIC_ORIGIN: http://127.0.0.1:8080
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health/ready', timeout=1.5)"]
       interval: 10s
