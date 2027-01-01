@@ -1,6 +1,6 @@
 # T11 — Build API adapter and accessible navigation shell
 
-- [ ] Planned; not started.
+- [x] Implemented and browser-verified (LOC-11). Evidence below; every acceptance line is checked against a named test in `web/tests/shell.spec.ts` or a source line.
 
 ## Goal
 
@@ -40,15 +40,15 @@ Non-JSON gateway errors stay useful and do not destroy editor state. Folder not 
 
 ## Acceptance criteria and tests
 
-- [ ] Empty collection offers New note; failed collection offers Retry, never “No notes yet”.
-- [ ] Direct stable URL works independently; Back/Forward preserve context; obsolete responses cannot replace current selection.
-- [ ] Keyboard traversal, labeled controls, focus placement and status/error announcements work without color-only cues.
+- [x] Empty collection offers New note; failed collection offers Retry, never “No notes yet”. Evidence: `shell.spec.ts` “empty collection offers New note…” (Create note control, focus moves to Title) and “failed collection shows a recoverable error…” (502 HTML → “Notes unavailable”, Retry reloads).
+- [x] Direct stable URL works independently; Back/Forward preserve context; obsolete responses cannot replace current selection. Evidence: `shell.spec.ts` “direct stable note URL…”, “Back and Forward restore the search context…” (includes a second Back), “an obsolete note response…” (delayed first response). Folder and unfiled list URLs are query-parameter routes on `/` (`/?folder=<id>`, `/?list=unfiled`, `/?q=<text>`) because the API serves the SPA only at `/` and `/notes/<id>`; stable-URL tests cover the note route and “unknown folder URL offers All notes”. The list is reloaded on Back; scroll offset is not restored.
+- [x] Keyboard traversal, labeled controls, focus placement and status/error announcements work without color-only cues. Evidence: `shell.spec.ts` “keyboard activation opens a note card…” (Enter on a card focuses Title), “missing note shows a return path…” (error alert receives focus), role=status on the list count and note loading, role=alert on errors, `aria-current` on the selected card (text/attribute, not colour only).
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/shell.spec.ts` against `python -m api serve --assets web/dist` on a fresh `python -m api init` store. Observed on the LOC-11 revision: 11 passed. Revision: the commit that contains this record (see LOC-11 table).
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Covered: 502/503 non-JSON responses, cross-origin API link refusal (no external request is made), obsolete response races, missing and unknown-folder routes, failed refresh that must keep the open editor.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows C1, C6, O01, O08, O09 and the keyboard/labels contract row cite the tests above.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. No API contract changed. The query-parameter list URLs are recorded above as a deliberate choice; path routes for those views would need an API server change (owner: Backend).
 
 [Back to roadmap](README.md)

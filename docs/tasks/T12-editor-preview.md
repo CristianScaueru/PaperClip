@@ -1,6 +1,6 @@
 # T12 — Build local editor and safe Markdown preview
 
-- [ ] Planned; not started.
+- [x] Implemented and browser-verified (LOC-11). Evidence per line below; tests are in `web/tests/editor.spec.ts` (12 tests).
 
 ## Goal
 
@@ -40,15 +40,15 @@ Test case/encoding/whitespace URL schemes and renderer exceptions; unsupported m
 
 ## Acceptance criteria and tests
 
-- [ ] All E1–E7 scenarios pass, including source unchanged, read-only checkboxes, disconnected feedback and responsive selection preservation.
-- [ ] Network interception records zero automatic remote requests for Markdown/HTML images and unsafe content; unsafe links cannot navigate.
-- [ ] Measure 10 KiB typing-to-preview latency on a recorded browser/device fixture; simulated renderer failure never blocks Save.
+- [x] All E1–E7 scenarios pass, including source unchanged, read-only checkboxes, disconnected feedback and responsive selection preservation. Evidence: `editor.spec.ts` E1 (formatting, read-only checkboxes, source unchanged), E2 (offline typing updates preview; status is “Unsaved changes”, never “Saved”), E3, E4, E5 (unfinished fence; renderer failure), E6 (title independence), E7 (Edit→Preview→Edit keeps text and selection at 900 px).
+- [x] Network interception records zero automatic remote requests for Markdown/HTML images and unsafe content; unsafe links cannot navigate. Evidence: `editor.spec.ts` E3 and E4 count requests to the remote test host (zero); the URL matrix test asserts that `javascript:`, `vbscript:`, `data:`, `file:`, protocol-relative, traversal and entity-encoded schemes render no anchor. Allowed http/https/mailto/fragment/stable-note links are tested too.
+- [x] Measure 10 KiB typing-to-preview latency on a recorded browser/device fixture; simulated renderer failure never blocks Save. Evidence: `editor.spec.ts` “10 KiB typing-to-preview latency” measures in-page from the input event to the preview DOM (MutationObserver): 24.7, 26.5, 36.4 and 50.4 ms across runs on headless Chromium in this sandbox (target ≤300 ms). CI re-runs the same assertion. Renderer failure is covered by “simulated renderer failure…”, which keeps Save enabled and saves.
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/editor.spec.ts` on a server started from `web/dist`. Observed on the LOC-11 revision: 12 passed. Revision: the commit that contains this record (see LOC-11 table).
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
 
 [Back to roadmap](README.md)

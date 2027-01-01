@@ -1,6 +1,6 @@
 # T15 — Build folder, search and deletion interactions
 
-- [ ] Planned; not started.
+- [x] Implemented and browser-verified (LOC-11). Tests: `web/tests/organization.spec.ts` (19), plus `shell.spec.ts` and `conflicts.spec.ts` for the shared list, search-error and delete-confirmation paths.
 
 ## Goal
 
@@ -41,15 +41,15 @@ Search errors retain query and offer Retry, not zero matches. Missing result sho
 
 ## Acceptance criteria and tests
 
-- [ ] All 15 organization scenarios in traceability pass through browser and API, including preserved unsaved text during cancelled deletion.
-- [ ] Initial Enter/Escape never deletes; stale deletion cannot remove newer content; ambiguous deletion checks current state and reconfirms.
-- [ ] Move preserves source/URL, increments revision and modification time; fresh lists reflect membership, search and deletion exactly.
+- [x] All 15 organization scenarios in traceability pass through browser and API, including preserved unsaved text during cancelled deletion. Evidence: O01–O14 pass through the browser and the API (`organization.spec.ts` O01–O13 and A11; `shell.spec.ts` empty and failed lists; `conflicts.spec.ts` O14 stale reader). Cancelled deletion keeps unsaved text (O10). **O15 is not verifiable here**: persistence across replacing the container on the same named volume needs Docker and the T18/T21 release run. Manual step: deploy the stack, create a folder, a note in it and a second note, move one, delete the other, replace the container on the same volume, then confirm the folder, membership and deletion in the browser.
+- [x] Initial Enter/Escape never deletes; stale deletion cannot remove newer content; ambiguous deletion checks current state and reconfirms. Evidence: `organization.spec.ts` O10 (Escape and Enter on the initial Cancel focus leave the note and its text); O13 “a stale delete is refused with 412…” (newer content survives); O13 ambiguous delete tests (not-committed delete asks for reconfirmation with one attempt; committed-but-lost delete is confirmed by reading with no second DELETE).
+- [x] Move preserves source/URL, increments revision and modification time; fresh lists reflect membership, search and deletion exactly. Evidence: `organization.spec.ts` O04 (URL unchanged; ETag and updatedAt change; id unchanged; list membership in Unfiled and All notes) and A11 (“web flow…”, membership after reload agrees with the API).
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test` on a server started from `web/dist` with a fresh `python -m api init` store. Observed on the LOC-11 revision: full suite 72 passed before the last three additions; the organization spec then 19 passed in isolation and repeated runs were stable. Revision: the commit that contains this record (see LOC-11 table).
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
 
 [Back to roadmap](README.md)

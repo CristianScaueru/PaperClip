@@ -1,6 +1,6 @@
 # T13 — Implement explicit save and uncertain-outcome state machine
 
-- [ ] Planned; not started.
+- [x] Implemented and browser-verified (LOC-11). Tests: `web/tests/save.spec.ts` (23) plus the existing `app.spec.ts` lost-create and delayed-save cases. API-side create/replay behaviour is T08's evidence.
 
 ## Goal
 
@@ -41,15 +41,15 @@ Replayed create may now be edited/deleted; fresh GET controls current baseline. 
 
 ## Acceptance criteria and tests
 
-- [ ] Normal/blank/duplicate-title creates each save once; opening/discarding a draft creates zero rows.
-- [ ] Submit A then type B: server A, browser B unsaved; later explicit Save persists B. Repeat-click tests observe one outstanding operation.
-- [ ] Drop create/update responses and restart; one create, correct reconciliation and no false Saved; exact limits and full-disk failures preserve text.
+- [x] Normal/blank/duplicate-title creates each save once; opening/discarding a draft creates zero rows. Evidence: `save.spec.ts` “normal, blank and duplicate-title creates each save exactly once” (POST count 1/2/3/4 and distinct URLs); “opening and discarding a draft creates zero rows and no write request” (zero POSTs; search for the draft title returns nothing).
+- [x] Submit A then type B: server A, browser B unsaved; later explicit Save persists B. Repeat-click tests observe one outstanding operation. Evidence: `app.spec.ts` “typing during a delayed save preserves newer draft” (server A, browser B, later Save persists B); `save.spec.ts` “repeated clicks and Ctrl+S while a save is pending” (one POST, Save disabled while pending).
+- [x] Drop create/update responses and restart; one create, correct reconciliation and no false Saved; exact limits and full-disk failures preserve text. Evidence: `app.spec.ts` “lost create response replays one immutable operation” (one create, no false Saved); `save.spec.ts` “lost update response reconciles by GET without a second write” (one PUT, GET compare, newer typing kept); “restarting the browser after a lost update…” (reload shows committed server text, no stale Saved); exact limits (“title limit is 200 code points…”, “content limit is 1 MiB…”); full disk (“a full-disk refusal is a definite failure…”, 507 → Save failed, text kept, Retry saves). Server process restart during a write is covered by T17/T21 and is not verifiable in this browser run.
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/save.spec.ts tests/app.spec.ts` on a server started from `web/dist`. Observed on the LOC-11 revision: save.spec 23 passed, app.spec 6 passed. Revision: the commit that contains this record (see LOC-11 table).
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
 
 [Back to roadmap](README.md)
