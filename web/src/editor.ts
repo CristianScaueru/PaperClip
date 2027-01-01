@@ -47,8 +47,9 @@ export async function saveEditor(get: () => Editor, set: (e: Editor) => void, cr
     }
     result = note(await request<Note>(operation.link, operation.snapshot, operation.key ? {'Idempotency-Key': operation.key} : {'If-Match': operation.etag}));
     if (e.pending && operation.key) {
-      // Replay can be old or describe a deleted resource. Always read current state.
-      result = note(await request<Note>(follow(result.body, 'self', result.url)));
+      // Replay can be old or describe a deleted resource. Read the Location the server returned, then compare.
+      const location = result.location ? follow({links: [{rel: 'self', href: result.location, method: 'GET'}]}, 'self', result.url) : follow(result.body, 'self', result.url);
+      result = note(await request<Note>(location));
       if (!equal(result.body, canonical(operation.snapshot))) {
         set({...get(), baseline: result, busy: false, pending: undefined, conflict: result, error: 'The created note changed since submission. Review the saved version.'});
         return false;
