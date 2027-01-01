@@ -18,7 +18,33 @@ jobs:
         with:
           python-version: "3.11"
       - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q api tests
       - run: python -m unittest tests.test_api -v
+      - name: Production path (Waitress) lifecycle without Docker
+        run: bash tests/container/process_lifecycle.sh python
+
+  repository-checks:
+    name: Markdown links and deployment template contract
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 tests/docs/check_links.py
+      - run: python3 tests/deployment/check_stack.py
+
+  container:
+    name: Container image checks (build, health, restart, volume reuse)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image from a clean checkout
+        run: docker build --build-arg PAPERCLIP_REVISION=${{ github.sha }} -t paperclip:ci .
+      - name: Run container acceptance checks against the built image
+        run: bash tests/container/image_checks.sh paperclip:ci
+      - name: Portainer stack template renders with the Compose schema
+        run: docker compose -f deploy/portainer/paperclip-stack.yml config --quiet
 
   web-and-browser:
     name: Web build and browser tests
