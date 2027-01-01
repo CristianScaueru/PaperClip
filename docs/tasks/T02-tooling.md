@@ -43,6 +43,8 @@ Missing tools fail with clear instructions. Parallel tests own isolated database
 - [ ] API and web build separately; a web consumer can use only HTTP responses.
 - [ ] Test cleanup refuses operator-volume paths and records reproducible fixtures.
 
+QA (LOC-19, branch head 7d4d165): the guard `tests/fixture_guard.py` refuses operator-volume paths (5 unit tests pass in `tests/test_fixture_guard.py`) and the manifest is `tests/FIXTURES.md`. **Not ticked**: no suite teardown calls `remove_tree`, and the manifest records the `T17Shutdown` fixture as an open item (D5 open on test cleanup). Ticks held per the Lead's condition on D1, D2, D5 and D6.
+
 ## Verification evidence and completion checklist
 
 - [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
