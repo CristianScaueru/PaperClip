@@ -40,11 +40,11 @@ Unresolved choices block only dependent implementation/release work. Record evid
 
 ## Acceptance criteria and tests
 
-- [ ] Every listed gate has a recorded selection or explicit owner/blocker; dependent work starts only after its prerequisite is resolved.
-- [ ] Architecture sketch shows separate web/API, one production process serving / and /api/ on 8080, one SQLite owner and retained /data.
-- [ ] Review decisions against every scope exclusion; record evaluation results without claiming production benchmarks.
+- [x] Every listed gate has a recorded selection or explicit owner/blocker; dependent work starts only after its prerequisite is resolved. Evidence: `docs/decisions/0001-implementation.md:7-31` (API, web, SQLite, init, registry, license owner, capacity).
+- [x] Architecture sketch shows separate web/API, one production process serving / and /api/ on 8080, one SQLite owner and retained /data. Evidence: `docs/decisions/0001-implementation.md:20-25`.
+- [x] Review decisions against every scope exclusion; record evaluation results without claiming production benchmarks. Evidence: `docs/decisions/0002-scope-review.md:32` (real-time collaboration row) and its Result section; `0001-implementation.md:26-28` states no capacity claim.
 
-QA (LOC-19, branch head 7d4d165): criteria 1 and 2 have file evidence in `docs/decisions/0001-implementation.md`. Criterion 3 has `docs/decisions/0002-scope-review.md` and `docs/support-matrix.md`, but the review table in 0002 has no row for the real-time collaboration exclusion, which its own exclusions list names. **Not ticked** until that row is added (defect D6 open on this point). Ticks held per the Lead's condition on D1, D2, D5 and D6.
+QA (LOC-19, branch head 3a7eeb6): criteria 1 to 3 are ticked on file evidence (`docs/decisions/0001-implementation.md:7-31` and `20-25`; `docs/decisions/0002-scope-review.md:32`). The four completion checklist items stay open: they require a recorded revision and command for each runtime check, and T01 has no runtime checks yet. Runtime pins, registry, license and measured capacity remain pending (T20, T21).
 
 ## Verification evidence and completion checklist
 
