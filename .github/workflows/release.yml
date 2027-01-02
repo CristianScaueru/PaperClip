@@ -23,6 +23,70 @@ jobs:
   qualify:
     uses: ./.github/workflows/ci.yml
 
+  reproducible-build:
+    # LOC-115 (G3): two builds of the same clean checkout, with no build cache, must produce
+    # the same image ID. The comparison and the versions are uploaded as a CI artifact.
+    name: Reproducible image build (build twice, compare image IDs)
+    needs: qualify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - name: Pin the build timestamp to the commit time
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
+      - name: Build A (no cache, timestamps rewritten to SOURCE_DATE_EPOCH)
+        run: |
+          set -euo pipefail
+          docker buildx build --no-cache --provenance=false --sbom=false \
+            --output type=docker,rewrite-timestamp=true \
+            --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            --build-arg PAPERCLIP_REVISION="$GITHUB_SHA" \
+            -t paperclip:repro-a .
+      - name: Build B (no cache, timestamps rewritten to SOURCE_DATE_EPOCH)
+        run: |
+          set -euo pipefail
+          docker buildx build --no-cache --provenance=false --sbom=false \
+            --output type=docker,rewrite-timestamp=true \
+            --build-arg SOURCE_DATE_EPOCH="$SOURCE_DATE_EPOCH" \
+            --build-arg PAPERCLIP_REVISION="$GITHUB_SHA" \
+            -t paperclip:repro-b .
+      - name: Compare image IDs and record the result
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/reproducible-build"
+          mkdir -p "$out"
+          a=$(docker image inspect --format '{{.Id}}' paperclip:repro-a)
+          b=$(docker image inspect --format '{{.Id}}' paperclip:repro-b)
+          if [ "$a" = "$b" ]; then result=true; else result=false; fi
+          {
+            echo "source_revision=$GITHUB_SHA"
+            echo "source_date_epoch=$SOURCE_DATE_EPOCH"
+            echo "image_id_build_a=$a"
+            echo "image_id_build_b=$b"
+            echo "reproducible=$result"
+          } | tee "$out/comparison.txt"
+          [ "$result" = true ]
+      - name: Record versions used by the build
+        if: always()
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/reproducible-build"
+          mkdir -p "$out"
+          {
+            grep -E '^ARG (NODE|PYTHON)_IMAGE=' Dockerfile
+            echo "runtime_python=$(docker run --rm --entrypoint python paperclip:repro-a -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo unavailable)"
+            echo "runtime_waitress=$(docker run --rm --entrypoint python paperclip:repro-a -c 'import importlib.metadata as m; print(m.version("waitress"))' 2>/dev/null || echo unavailable)"
+          } | tee "$out/versions.txt"
+      - name: Keep the comparison and versions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reproducible-build
+          path: ${{ runner.temp }}/reproducible-build
+          if-no-files-found: warn
+
   image:
     name: Build, check and optionally publish image
     needs: qualify
@@ -77,3 +141,29 @@ jobs:
             echo ""
             echo "Replace the placeholder digest in deploy/portainer/paperclip-stack.yml only after release qualification is complete."
           } >> "$GITHUB_STEP_SUMMARY"
+      - name: Record release evidence (candidate image ID, digest and versions)
+        if: always()
+        env:
+          PUBLISH: ${{ inputs.publish }}
+          VERSION: ${{ inputs.version }}
+          REGISTRY_DIGEST: ${{ steps.publish.outputs.digest }}
+        run: |
+          set -uo pipefail
+          out="$RUNNER_TEMP/release-evidence"
+          mkdir -p "$out"
+          {
+            echo "version=${VERSION}"
+            echo "publish=${PUBLISH}"
+            echo "source_revision=${GITHUB_SHA}"
+            echo "candidate_image_id=$(docker image inspect --format '{{.Id}}' paperclip:candidate 2>/dev/null || echo unavailable)"
+            echo "registry_digest=${REGISTRY_DIGEST:-not-published}"
+            grep -E '^ARG (NODE|PYTHON)_IMAGE=' Dockerfile
+            echo "runtime_python=$(docker run --rm --entrypoint python paperclip:candidate -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo unavailable)"
+          } | tee "$out/evidence.txt"
+      - name: Keep the release evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-evidence
+          path: ${{ runner.temp }}/release-evidence
+          if-no-files-found: warn
