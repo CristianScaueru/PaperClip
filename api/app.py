@@ -15,6 +15,7 @@ from .contract import BODY_LIMIT, link, now, parse_json, precondition, represent
 from .openapi import DOCS_PATH, DOCUMENT_PATH
 from .swagger import DOCS_CSP, DOCS_PAGE
 from .storage import Problem
+from .telemetry import Telemetry
 
 
 def origin(value):
@@ -70,7 +71,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none';
 
 
 class App:
-    def __init__(self, store, assets, public_origin='http://localhost:8080', cors=()):
+    def __init__(self, store, assets, public_origin='http://localhost:8080', cors=(), telemetry=None):
         self.store, self.assets = store, Path(assets).resolve()
         self.openapi = (Path(__file__).resolve().parent / 'openapi.json').read_bytes()
         self.origins = {origin(public_origin), *(origin(v) for v in cors)}
@@ -79,18 +80,21 @@ class App:
         self._active = 0
         self.last_probe = 0
         self.probe_code = 'storage_unavailable'
+        self.telemetry = telemetry or Telemetry.disabled()
+        self.telemetry.bind_app(store, self.ready)
         self.probe_once()
 
     def probe_once(self):
-        try:
-            if not (self.assets / 'index.html').is_file():
-                raise Problem(503, 'assets_missing', 'Web assets missing.')
-            self.store.probe()
-            self.last_probe = time.monotonic()
-            self.probe_code = 'ready'
-        except (Problem, OSError, RuntimeError) as exc:
-            self.last_probe = 0
-            self.probe_code = getattr(exc, 'code', 'storage_unavailable')
+        with self.telemetry.tracer.start_as_current_span('readiness.probe'):
+            try:
+                if not (self.assets / 'index.html').is_file():
+                    raise Problem(503, 'assets_missing', 'Web assets missing.')
+                self.store.probe()
+                self.last_probe = time.monotonic()
+                self.probe_code = 'ready'
+            except (Problem, OSError, RuntimeError) as exc:
+                self.last_probe = 0
+                self.probe_code = getattr(exc, 'code', 'storage_unavailable')
 
     def probe_loop(self):
         while not self.stopping.wait(5):
@@ -114,7 +118,13 @@ class App:
         with self._idle:
             self._active += 1
         try:
-            return self._handle(env, start_response)
+            with self.telemetry.request(env) as request:
+                def capture(status, headers, *exc_info):
+                    request.status = int(status[:3])
+                    return start_response(status, headers, *exc_info)
+                body = self._handle(env, capture)
+                request.response_bytes = sum(len(chunk) for chunk in body)
+                return body
         finally:
             with self._idle:
                 self._active -= 1
@@ -122,6 +132,7 @@ class App:
 
     def _handle(self, env, start_response):
         request_id = 'req-' + uuid.uuid4().hex
+        env['paperclip.request_id'] = request_id  # telemetry: span and access record only
         headers = {'Cache-Control': 'no-store', 'X-Request-Id': request_id,
                    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer'}
         status, doc = 500, None
@@ -142,6 +153,7 @@ class App:
             headers.update(extra)
         except Problem as exc:
             status = exc.status
+            env['paperclip.problem'] = exc.code
             headers['Content-Type'] = 'application/problem+json'
             if exc.code == 'database_busy':
                 headers['Retry-After'] = '1'
@@ -162,6 +174,7 @@ class App:
         except Exception:
             # No payloads, query strings, exception text, or filesystem paths in logs.
             logging.error('request_failed requestId=%s', request_id)
+            env['paperclip.problem'] = 'internal_error'
             headers['Content-Type'] = 'application/problem+json'
             doc = {'type': 'about:blank', 'title': 'Internal Server Error', 'status': 500,
                    'code': 'internal_error', 'detail': 'Unexpected failure. Reconcile uncertain writes.',
@@ -209,6 +222,8 @@ class App:
         if route is None:
             raise Problem(404, 'not_found', 'Resource not found.')
         env['paperclip.route'] = route.template  # request-scoped: the matched route template
+        if route.kind:
+            env['paperclip.kind'] = route.kind  # telemetry labels only
         kind, sub, methods = route.kind, route.sub, route.methods
         resource_id = groups[0] if groups else None
         search = route.handler == 'search'
@@ -305,6 +320,7 @@ class App:
             if replay:
                 if replay['payload'] != payload:
                     raise Problem(409, 'idempotency_conflict', 'Key already used for different values.')
+                env['paperclip.event'] = 'replayed'
                 return tuple(json.loads(replay['response']))
             resource_id = ('n_' if kind == 'notes' else 'f_') + uuid.uuid4().hex
             stamp = now()
@@ -319,6 +335,7 @@ class App:
                 conn.execute('INSERT INTO folders VALUES (?,?,?,?,?,?)',
                              (resource_id, data['name'], data['name'].casefold(), 1, stamp, stamp))
             row = self.get(conn, kind, resource_id)
+            env['paperclip.event'] = 'created'
             result = (201, representation(row, kind), {'Location': '/api/v1/' + kind + '/' + resource_id, 'ETag': tag(row)})
             conn.execute('INSERT INTO replays VALUES (?,?,?,?,?)',
                          (kind, key, payload, json.dumps(result), time.time()))
@@ -329,6 +346,7 @@ class App:
             if kind == 'folders' and conn.execute('SELECT 1 FROM notes WHERE folderId=? LIMIT 1', (resource_id,)).fetchone():
                 raise Problem(409, 'folder_not_empty', 'Move these notes first.')
             conn.execute(f'DELETE FROM {kind} WHERE id=?', (resource_id,))
+            env['paperclip.event'] = 'deleted'
             return 204, None, {}
         stamp = now()
         if sub == 'folder':
@@ -336,6 +354,7 @@ class App:
                 self.get(conn, 'folders', data['folderId'])
             conn.execute('UPDATE notes SET folderId=?, updatedAt=?, revision=revision+1 WHERE id=?',
                          (data['folderId'], stamp, resource_id))
+            env['paperclip.event'] = 'moved'
         elif kind == 'notes':
             conn.execute('UPDATE notes SET title=?, content=?, titleFold=?, contentFold=?, updatedAt=?, revision=revision+1 WHERE id=?',
                          (data['title'], data['content'], data['title'].casefold(), data['content'].casefold(), stamp, resource_id))
@@ -344,6 +363,7 @@ class App:
             conn.execute('UPDATE folders SET name=?, folded=?, updatedAt=?, revision=revision+1 WHERE id=?',
                          (data['name'], data['name'].casefold(), stamp, resource_id))
         row = self.get(conn, kind, resource_id)
+        env.setdefault('paperclip.event', 'updated')
         return 200, representation(row, kind), {'ETag': tag(row)}
 
     @staticmethod
