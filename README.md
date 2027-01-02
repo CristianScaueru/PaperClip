@@ -56,6 +56,92 @@ npm run catalogue:test      # browser checks on the static build (needs Chromium
 - Entries sit next to their component as `*.stories.tsx`. Slice 2A covers the primitives in `src/components/atoms`; composed components are added in a later slice.
 - CI builds the catalogue on every pull request and uploads `storybook-static` as the `component-catalogue` artifact.
 
+## Addresses
+
+This is every address you can reach, taken from the code and the Compose files. `{id}` is the id of a note or folder. None of these addresses has authentication: anyone who can reach an address can use it. `tests/test_readme_endpoints.py` fails in CI when this list and the code disagree (see [Checks](#checks)).
+
+### App (`docker compose up --build`, port 8080)
+
+The app and the API share one origin, `http://localhost:8080`, published on loopback only. Open the web pages at exactly `http://localhost:8080`, because the API refuses saves from any other browser origin. Scripts and API clients that send no `Origin` header can use `http://127.0.0.1:8080`.
+
+<!-- readme-endpoints:start -->
+Web pages:
+
+| Method | Path | What it is |
+| --- | --- | --- |
+| GET | `/` | Web app: note list, editor with live preview, folders and search. `/?folder={id}`, `/?list=unfiled` and `/?q=text` open a folder, the unfiled notes or a search. |
+| GET | `/notes/{id}` | Web app with that note open in the editor. |
+| GET | `/notes/{id}/view` | Read-only rendered note, without the app chrome (the note's `view` link). |
+| GET | `/notes/{id}/view/plain` | The saved Markdown as plain text, exactly as stored (the note's `view-plain` link). |
+
+REST API. Start at the entry document and follow its links. [Integrations](docs/integrations.md) describes how.
+
+| Method | Path | What it is |
+| --- | --- | --- |
+| GET | `/api/` | Entry document: links to every other operation. |
+| GET | `/api/v1/search` | Search note titles and content (`?q=`, `scope`, `limit`, `cursor`). |
+| GET | `/api/v1/notes` | List notes. |
+| POST | `/api/v1/notes` | Create a note (`Idempotency-Key` makes retries safe). |
+| GET | `/api/v1/notes/{id}` | Read a note, with its `ETag`. |
+| PUT | `/api/v1/notes/{id}` | Edit a note (requires `If-Match`). |
+| DELETE | `/api/v1/notes/{id}` | Delete a note permanently (requires `If-Match`). |
+| PUT | `/api/v1/notes/{id}/folder` | Move a note to a folder, or out of one (requires `If-Match`). |
+| GET | `/api/v1/folders` | List folders. |
+| POST | `/api/v1/folders` | Create a folder. |
+| GET | `/api/v1/folders/{id}` | Read a folder. |
+| PUT | `/api/v1/folders/{id}` | Rename a folder (requires `If-Match`). |
+| DELETE | `/api/v1/folders/{id}` | Delete an empty folder (requires `If-Match`). |
+| GET | `/api/v1/folders/{id}/notes` | List the notes in a folder. |
+
+API description and documentation page:
+
+| Method | Path | What it is |
+| --- | --- | --- |
+| GET | `/api/openapi.json` | OpenAPI 3.1 description, generated from the code when the app starts (the entry document's `service-desc` link). |
+| GET | `/api/docs` | Swagger UI for that description (the entry document's `service-doc` link). "Try it out" sends real requests to this instance and changes real notes. Open it at `http://localhost:8080/api/docs`. |
+
+Health checks:
+
+| Method | Path | What it is |
+| --- | --- | --- |
+| GET | `/health/live` | `200` while the process runs. It does not check storage. |
+| GET | `/health/ready` | `200` when the app accepts writes, otherwise `503` with the reason in `status`. |
+<!-- readme-endpoints:end -->
+
+The Swagger UI page loads its own files from `/swagger-ui/` (`swagger-ui.css`, `swagger-ui-bundle.js`, `swagger-init.js`). Those files are part of the page and are not a separate address.
+
+### MCP server for AI assistants (no address; started by the assistant)
+
+The [MCP server](docs/mcp.md) has no HTTP address. The assistant starts it as a local program and talks to it over standard input and output. It reaches the app through the API entry document at `http://127.0.0.1:8080/api/`. Set it up from the repository checkout:
+
+```sh
+python3 -m pip install -r mcp_server/requirements.txt
+PYTHONPATH="$PWD/mcp_server" python3 -m paperclip_mcp --api-url http://127.0.0.1:8080/api/ --read-only   # check by hand
+```
+
+For Claude Desktop, add the `mcpServers` entry from [the sample client configuration](docs/mcp.md#sample-client-configuration) to `claude_desktop_config.json`. Read [the security notes](docs/mcp.md#read-this-first) first. Write tools are on by default, `--read-only` turns them off, and deleting needs `--enable-delete`.
+
+### Component catalogue (developer tool, not in the image)
+
+`http://localhost:6006`, served by `npm run catalogue` from `web/` after `npm ci`. It is Storybook, so it shows the interface components with fixture data only (see [Component catalogue](#component-catalogue-developer-tool)).
+
+### Observability profile (local only)
+
+```sh
+docker compose -f compose.yaml -f compose.observability.yaml --profile observability up --build --wait app
+```
+
+This starts the app as above, plus the `otel-lgtm` service (Grafana with an OpenTelemetry collector). Both are published on loopback only, and Grafana allows anonymous admin access. See [the observability guide](docs/observability.md#3-local-commands-and-the-dashboard-address).
+
+| Address | What it is |
+| --- | --- |
+| `http://127.0.0.1:3000` | Grafana. The four dashboards are in its PaperClip folder. |
+| `http://127.0.0.1:3000/d/paperclip-api-overview` | Dashboard: API overview (requests, statuses, errors, latency). |
+| `http://127.0.0.1:3000/d/paperclip-storage` | Dashboard: storage (transaction timings). |
+| `http://127.0.0.1:3000/d/paperclip-notes-activity` | Dashboard: notes activity (creates, edits, deletes, conflicts). |
+| `http://127.0.0.1:3000/d/paperclip-logs-traces` | Dashboard: logs and traces for one `X-Request-Id`. |
+| `http://127.0.0.1:4318` | OTLP/HTTP collector, reachable from the host. Inside Compose the app sends to `http://otel-lgtm:4318`. |
+
 ## Contributing
 
 Ideas and contributions are welcome through repository issues and pull requests. Keep proposals focused on simple note-taking and practical self-hosting.
