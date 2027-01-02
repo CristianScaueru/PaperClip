@@ -12,7 +12,15 @@ test.use({baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:8080'});
 const source = (page: Page) => page.getByLabel('Markdown', {exact: true});
 const title = (page: Page) => page.getByLabel('Title', {exact: true});
 const toolbar = (page: Page) => page.getByRole('toolbar', {name: 'Markdown formatting'});
-const button = (page: Page, name: string) => toolbar(page).getByRole('button', {name, exact: true});
+// The four buttons whose accessible name starts with the visible glyph (WCAG 2.5.3, LOC-78). The action
+// name is still used for tooltips and shortcuts; only the role lookup uses the accessible name.
+const spokenNames: Record<string, string> = {
+  'Numbered list': '1. List, numbered list',
+  'Heading 1': 'H1, Heading 1',
+  'Heading 2': 'H2, Heading 2',
+  'Heading 3': 'H3, Heading 3',
+};
+const button = (page: Page, name: string) => toolbar(page).getByRole('button', {name: spokenNames[name] ?? name, exact: true});
 const preview = (page: Page) => page.locator('.writing .preview');
 
 // One row per action in the table of feature 7. `before` is the text, `sel` the selection that
