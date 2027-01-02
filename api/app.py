@@ -23,6 +23,42 @@ def origin(value):
     return value
 
 
+class Route:
+    """One row of the route table. `template` is the public path shape, where `{id}` is a resource id."""
+    __slots__ = ('template', 'pattern', 'methods', 'handler', 'kind', 'sub')
+
+    def __init__(self, template, methods, handler, kind=None, sub=None):
+        self.template = template
+        self.pattern = re.compile(template.replace('{id}', r'([a-zA-Z0-9_-]+)'))
+        self.methods = tuple(methods)
+        self.handler = handler  # entry | search | collection | item | move | folder_notes
+        self.kind, self.sub = kind, sub
+
+
+# Every /api route, declared once. A path that matches no row is 404; a matched path whose method is
+# not in its row is 405 with that row's Allow header. Paths are matched in full, never by prefix.
+ROUTES = (
+    Route('/api/', ('GET',), 'entry'),
+    Route('/api/v1/search', ('GET',), 'search'),
+    Route('/api/v1/notes', ('GET', 'POST'), 'collection', kind='notes'),
+    Route('/api/v1/folders', ('GET', 'POST'), 'collection', kind='folders'),
+    Route('/api/v1/notes/{id}', ('GET', 'PUT', 'DELETE'), 'item', kind='notes'),
+    Route('/api/v1/folders/{id}', ('GET', 'PUT', 'DELETE'), 'item', kind='folders'),
+    Route('/api/v1/notes/{id}/folder', ('PUT',), 'move', kind='notes', sub='folder'),
+    Route('/api/v1/folders/{id}/notes', ('GET',), 'folder_notes', kind='folders', sub='notes'),
+)
+LIST_HANDLERS = ('search', 'collection', 'folder_notes')
+
+
+def match_route(path):
+    """Return (route, captured id groups) for an /api path, or (None, ()) when no route matches."""
+    for route in ROUTES:
+        found = route.pattern.fullmatch(path)
+        if found:
+            return route, found.groups()
+    return None, ()
+
+
 class App:
     def __init__(self, store, assets, public_origin='http://localhost:8080', cors=()):
         self.store, self.assets = store, Path(assets).resolve()
@@ -149,15 +185,14 @@ class App:
                 file = self.assets / 'index.html'
             return 200, file.read_bytes(), {'Content-Type': mimetypes.guess_type(file)[0] or 'application/octet-stream',
                 'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}
-        match = re.fullmatch(r'/api/v1/(notes|folders)(?:/([a-zA-Z0-9_-]+))?(?:/(folder|notes))?', path)
-        entry, search = path == '/api/', path == '/api/v1/search'
-        if not match and not entry and not search:
+        route, groups = match_route(path)
+        if route is None:
             raise Problem(404, 'not_found', 'Resource not found.')
-        kind, resource_id, sub = match.groups() if match else (None, None, None)
-        if sub and (not resource_id or (kind, sub) not in (('notes', 'folder'), ('folders', 'notes'))):
-            raise Problem(404, 'not_found', 'Resource not found.')
-        methods = ['GET'] if entry or search or sub == 'notes' else ['PUT'] if sub == 'folder' else ['GET', 'PUT', 'DELETE'] if resource_id else ['GET', 'POST']
-        allowed = ', '.join(methods + ['OPTIONS'])
+        env['paperclip.route'] = route.template  # request-scoped: the matched route template
+        kind, sub, methods = route.kind, route.sub, route.methods
+        resource_id = groups[0] if groups else None
+        search = route.handler == 'search'
+        allowed = ', '.join((*methods, 'OPTIONS'))
         if method == 'OPTIONS':
             requested_headers = env.get('HTTP_ACCESS_CONTROL_REQUEST_HEADERS', '').lower().split(',')
             if any(h.strip() and h.strip() not in ('content-type', 'if-match', 'idempotency-key', 'accept') for h in requested_headers):
@@ -172,11 +207,11 @@ class App:
         if any(len(v) != 1 for v in query.values()):
             raise Problem(400, 'invalid_request', 'Duplicate query parameters.')
         query = {k: v[0] for k, v in query.items()}
-        is_list = search or (match and (not resource_id or sub == 'notes'))
+        is_list = route.handler in LIST_HANDLERS
         allowed_query = {'limit', 'cursor'} | ({'q', 'scope'} if search else set()) if is_list and method == 'GET' else set()
         if query.keys() - allowed_query:
             raise Problem(400, 'invalid_request', 'Unsupported query parameter.')
-        if entry:
+        if route.handler == 'entry':
             return 200, {'apiVersion': '1', 'links': [link('self', '/api/'),
                 link('notes', '/api/v1/notes'), link('create-note', '/api/v1/notes', 'POST'),
                 link('folders', '/api/v1/folders'), link('create-folder', '/api/v1/folders', 'POST'),
