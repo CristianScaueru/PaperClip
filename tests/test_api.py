@@ -298,6 +298,69 @@ class ProcessLogTests(unittest.TestCase):
         self.assertRegex(lines[0], self.LINE + r'PaperClip API ' + re.escape(__version__) + r' listening on port \d+$')
         self.assertNotIn('Traceback', text)
 
+    @staticmethod
+    def private_address():
+        """A non-loopback address of this host, or None when there is none to test with."""
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+            try:
+                sock.connect(('192.0.2.1', 9))  # UDP connect sends nothing; it only picks a route
+            except OSError:
+                return None
+            address = sock.getsockname()[0]
+        return None if address.startswith('127.') else address
+
+    def serve_listening(self, *extra):
+        """Starts `serve` with the given options and returns the port once it logs readiness."""
+        data = self.root / 'data'
+        if not data.exists():
+            data.mkdir()
+            init = subprocess.run([sys.executable, '-m', 'api', 'init', '--data', str(data)],
+                                  cwd=self.repo, capture_output=True, text=True, timeout=60)
+            self.assertEqual(init.returncode, 0, init.stderr)
+        port = self.free_port()
+        log = self.root / f'serve-{port}.log'
+        sink = log.open('w')
+        proc = subprocess.Popen([sys.executable, '-m', 'api', 'serve', '--data', str(data),
+                                 '--assets', str(self.root / 'web'), '--port', str(port), *extra],
+                                cwd=self.repo, stdout=sink, stderr=subprocess.STDOUT, text=True)
+
+        def stop():
+            if proc.poll() is None:
+                proc.send_signal(signal.SIGTERM)
+                proc.wait(timeout=30)
+            sink.close()
+        self.addCleanup(stop)
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline and 'listening on port' not in log.read_text():
+            self.assertIsNone(proc.poll(), log.read_text())
+            time.sleep(0.1)
+        self.assertIn('listening on port', log.read_text())
+        return port
+
+    @staticmethod
+    def reachable(address, port):
+        try:
+            with socket.create_connection((address, port), timeout=5):
+                return True
+        except OSError:
+            return False
+
+    def test_bare_serve_listens_on_loopback_only(self):
+        port = self.serve_listening()
+        self.assertTrue(self.reachable('127.0.0.1', port))
+        address = self.private_address()
+        if address is None:
+            self.skipTest('no non-loopback address on this host to prove refusal against')
+        self.assertFalse(self.reachable(address, port), f'bare serve accepted a connection on {address}')
+
+    def test_explicit_host_listens_on_all_interfaces(self):
+        port = self.serve_listening('--host', '0.0.0.0')
+        self.assertTrue(self.reachable('127.0.0.1', port))
+        address = self.private_address()
+        if address is None:
+            self.skipTest('no non-loopback address on this host to prove reachability against')
+        self.assertTrue(self.reachable(address, port), f'--host 0.0.0.0 refused a connection on {address}')
+
 
 if __name__ == '__main__':
     unittest.main()
