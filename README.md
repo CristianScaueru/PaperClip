@@ -42,6 +42,29 @@ The [operator deployment guide](docs/deployment.md) is not yet qualified, so its
 
 Ideas and contributions are welcome through repository issues and pull requests. Keep proposals focused on simple note-taking and practical self-hosting.
 
+### Checks
+
+These are the Python commands that the `api` and `repository-checks` jobs in CI run (`.github/workflows/ci.yml`). Both jobs install only the pinned `requirements.txt` (`waitress==3.0.2`) and nothing else. Python 3.11 is the reference version. The web build and the Compose stack have their own jobs in the same file and are not covered by this sentence.
+
+```bash
+python -m pip install -r requirements.txt
+python -m compileall -q api tests
+python -m unittest discover -s tests -v            # full suite
+bash tests/container/process_lifecycle.sh python    # production path without Docker
+python3 tests/docs/check_links.py
+python3 tests/deployment/check_stack.py
+```
+
+The full suite runs the whole `tests/` directory. CI's `api` job excludes one strict shutdown test, which runs in its own job (`t17-strict-shutdown`) while its tracking issue is open.
+
+With Docker, the image checks and the documented client examples run against a built image:
+
+```bash
+docker build -t paperclip:local .
+bash tests/container/image_checks.sh paperclip:local
+bash tests/container/client_examples.sh paperclip:local /tmp/paperclip-client-examples
+```
+
 ## License
 
 This project is licensed under the [MIT License](LICENSE).
