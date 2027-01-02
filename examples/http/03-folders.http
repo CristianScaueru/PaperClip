@@ -1,0 +1,83 @@
+# PaperClip API examples: 03-folders.http
+#
+# WARNING: this file creates, renames and permanently deletes data.
+# Every folder and note it creates is deleted again at the end.
+# The API has no authentication. Run it only against an instance you control.
+#
+# Run top to bottom. Each request has an "Expect" comment with the status it must return.
+# IDs and ETags come from earlier responses; nothing is typed by hand.
+# Clients should follow `links` from responses; the literal paths here are for reading.
+
+@baseUrl = http://127.0.0.1:8080
+
+### 1. Create a folder
+# @name createFolder
+# Expect: 201 Created.
+POST {{baseUrl}}/api/v1/folders
+Accept: application/json
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "name": "Folders example {{$guid}}"
+}
+
+### 2. Read the folder
+# @name getFolder
+# Expect: 200 OK.
+GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
+Accept: application/json
+
+### 3. Rename the folder (If-Match from step 2)
+# @name renameFolder
+# Expect: 200 OK. Folder names are unique case-insensitively.
+PUT {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
+Accept: application/json
+Content-Type: application/json
+If-Match: {{getFolder.response.headers.ETag}}
+
+{
+  "name": "Renamed folders example {{$guid}}"
+}
+
+### 4. List all folders
+# Expect: 200 OK. Folders are ordered by folded name.
+GET {{baseUrl}}/api/v1/folders
+Accept: application/json
+
+### 5. Create a note inside the folder
+# @name createNote
+# Expect: 201 Created.
+POST {{baseUrl}}/api/v1/notes
+Accept: application/json
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "title": "Note in folder",
+  "content": "Listed by the folder's notes link.",
+  "folderId": "{{createFolder.response.body.$.id}}"
+}
+
+### 6. List the notes in the folder
+# Expect: 200 OK. Contains the note from step 5. Items carry no `content`.
+GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}/notes
+Accept: application/json
+
+### 7. Delete the note (If-Match from step 5)
+# Expect: 204 No Content.
+DELETE {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
+Accept: application/json
+If-Match: {{createNote.response.headers.ETag}}
+
+### 8. Read the folder again to get its current ETag
+# @name getFolderAgain
+# Expect: 200 OK.
+GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
+Accept: application/json
+
+### 9. Delete the folder (If-Match from step 8)
+# Expect: 204 No Content.
+DELETE {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
+Accept: application/json
+If-Match: {{getFolderAgain.response.headers.ETag}}
