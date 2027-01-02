@@ -86,6 +86,28 @@ jobs:
       - name: Portainer stack template renders with the Compose schema
         run: docker compose -f deploy/portainer/paperclip-stack.yml config --quiet
 
+  client-examples:
+    # LOC-98 (T16 criterion 3): the documented client examples run verbatim against the built
+    # image, and the service logs must not contain the note text they sent.
+    name: Documented client examples against the image (no note text in logs)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Build image from a clean checkout
+        run: docker build --build-arg PAPERCLIP_REVISION=${{ github.sha }} -t paperclip:ci .
+      - name: Run the documented examples verbatim and check the service logs
+        run: bash tests/container/client_examples.sh paperclip:ci "$RUNNER_TEMP/client-examples"
+      - name: Keep example output and service logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: client-examples
+          path: ${{ runner.temp }}/client-examples
+          if-no-files-found: warn
+
   web-and-browser:
     name: Web build and browser tests
     runs-on: ubuntu-24.04
