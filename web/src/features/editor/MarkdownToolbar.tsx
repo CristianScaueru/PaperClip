@@ -7,6 +7,16 @@ import {ariaKeyShortcut, isMacPlatform, markdownToolbar, shortcutLabel} from '..
 // Formatting toolbar above the Markdown source (feature 7B). One tab stop: Left/Right, Home and End
 // move between the buttons (WAI-ARIA toolbar pattern). Every button has a name, a tooltip and,
 // where a keyboard shortcut exists, an aria-keyshortcuts value.
+// WCAG 2.5.3 (label in name): the visible glyph must be part of the accessible name. These four buttons show
+// "1. List", "H1", "H2" and "H3" but were named by the label alone. The glyph now leads the name, comma-separated.
+// Parenthetical text does not count toward the match, so the glyph cannot go inside brackets.
+const spokenName: Partial<Record<MarkdownAction, string>> = {
+  numberedList: '1. List, numbered list',
+  heading1: 'H1, Heading 1',
+  heading2: 'H2, Heading 2',
+  heading3: 'H3, Heading 3',
+};
+
 export function MarkdownToolbar({onAction}: {onAction: (action: MarkdownAction) => void}) {
   const mac = isMacPlatform();
   const [active, setActive] = useState(0);
@@ -35,7 +45,7 @@ export function MarkdownToolbar({onAction}: {onAction: (action: MarkdownAction) 
       {markdownToolbar.map((item, index) => {
         const shortcut = item.key && shortcutLabel(item.key, mac);
         return <Button key={item.action} ref={el => {buttons.current[index] = el;}} tabIndex={index === active ? 0 : -1}
-          aria-label={item.label} aria-keyshortcuts={item.key ? ariaKeyShortcut(item.key, mac) : undefined}
+          aria-label={spokenName[item.action] ?? item.label} aria-keyshortcuts={item.key ? ariaKeyShortcut(item.key, mac) : undefined}
           title={shortcut ? `${item.label} (${shortcut})` : item.label}
           onClick={() => onAction(item.action)}>{item.glyph}</Button>;
       })}
