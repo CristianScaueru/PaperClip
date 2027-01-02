@@ -53,16 +53,40 @@ jobs:
           python-version: "3.11"
       - run: python3 tests/docs/check_links.py
       - run: python3 tests/deployment/check_stack.py
+      - name: Release gate wiring (qualify calls ci.yml, image needs qualify, gating jobs cannot soft-fail)
+        run: python3 tests/deployment/check_release_gate.py
+      - name: Prerequisite graph T01 to T21 (every prerequisite exists, no cycle)
+        run: python3 tests/docs/check_task_graph.py
+      - name: Negative controls for the repository checks (each injected break must be detected)
+        run: python3 tests/negative/run_controls.py
+      - name: Concurrency invariant checker self-test (negative control for the container write checks)
+        run: python3 tests/container/concurrency_checks.py --self-test
 
   container:
-    name: Container image checks (build, health, restart, volume reuse)
+    name: Container image checks (build, health, restart, volume reuse, concurrent writes)
     runs-on: ubuntu-24.04
+    env:
+      EVIDENCE_DIR: ${{ runner.temp }}/container-evidence
     steps:
       - uses: actions/checkout@v4
       - name: Build image from a clean checkout
         run: docker build --build-arg PAPERCLIP_REVISION=${{ github.sha }} -t paperclip:ci .
       - name: Run container acceptance checks against the built image
-        run: bash tests/container/image_checks.sh paperclip:ci
+        id: checks
+        run: |
+          set -o pipefail
+          mkdir -p "$EVIDENCE_DIR"
+          bash tests/container/image_checks.sh paperclip:ci 2>&1 | tee "$EVIDENCE_DIR/image-checks.log"
+      - name: Record CI build evidence (revision, image ID, versions, fixtures, check outcomes)
+        if: always()
+        run: python3 -I tests/container/evidence.py write --image paperclip:ci --revision "${{ github.sha }}" --evidence-dir "$EVIDENCE_DIR" --outcome "${{ steps.checks.outcome }}"
+      - name: Upload the CI build evidence (not a published release digest)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-ci-evidence
+          path: ${{ runner.temp }}/container-evidence
+          if-no-files-found: error
       - name: Portainer stack template renders with the Compose schema
         run: docker compose -f deploy/portainer/paperclip-stack.yml config --quiet
 
