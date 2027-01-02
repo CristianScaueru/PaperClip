@@ -1,6 +1,6 @@
 # T13 — Implement explicit save and uncertain-outcome state machine
 
-- [x] Implemented and browser-verified (LOC-11). Tests: `web/tests/save.spec.ts` (23) plus the existing `app.spec.ts` lost-create and delayed-save cases. API-side create/replay behaviour is T08's evidence.
+- [x] Implemented and browser-verified (LOC-11). Tests: `web/tests/save.spec.ts` (17) plus the existing `app.spec.ts` lost-create and delayed-save cases (`app.spec.ts` has 6 tests). API-side create/replay behaviour is T08's evidence.
 
 ## Goal
 
@@ -47,9 +47,9 @@ Replayed create may now be edited/deleted; fresh GET controls current baseline. 
 
 ## Verification evidence and completion checklist
 
-- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/save.spec.ts tests/app.spec.ts` on a server started from `web/dist`. Observed on the LOC-11 revision: save.spec 23 passed, app.spec 6 passed. Revision: the commit that contains this record (see LOC-11 table).
-- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/save.spec.ts tests/app.spec.ts` on a server started from `web/dist`. Observed on the LOC-11 revision: save.spec 23 passed, app.spec 6 passed. Re-measured on main at `6863b9d`: `save.spec.ts` has 17 tests and `app.spec.ts` has 6 (`npx playwright test --list`). CI run [53292510768](https://github.com/CristianScaueru/PaperClip/actions/runs/53292510768/job/165039933464), job “Web build and browser tests”, passed all 79 tests in the suite, including these 17 and 6.
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Covered (CI run 53292510768 at `6863b9d`, passed): `app.spec.ts` “lost create response replays one immutable operation” and “typing during a delayed save preserves newer draft”; `save.spec.ts` “lost update response reconciles by GET without a second write and keeps newer typing”, “a full-disk refusal is a definite failure…” (507), and “repeated clicks and Ctrl+S while a save is pending produce one outstanding operation”.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows S2, S3, S4 and S10 in `traceability.md` name T13 as an owner and cite the tests above; the rows were checked, and only E7 was changed in this pull request.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Reviewed at `6863b9d`: T13 changes no API contract, and prerequisite T12 is ticked with the evidence above.
 
 [Back to roadmap](README.md)
