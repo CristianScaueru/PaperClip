@@ -1,6 +1,6 @@
 # T05 — Implement canonical validation and Unicode rules
 
-- [x] Validation and Unicode rules verified at d3b8fa8 (LOC-44). Checklist item 4 was open only because prerequisite T02 criterion 1 was open; that criterion is now proven in CI (LOC-98, run [53281627268](https://github.com/CristianScaueru/PaperClip/actions/runs/53281627268) at `e1ec5fb`).
+- [x] Validation and Unicode rules verified at d3b8fa8 (LOC-44). Checklist item 4 was open only because prerequisite T02 criterion 1 was open; that criterion is now proven in CI (LOC-98, run [53281627268](https://github.com/CristianScaueru/PaperClip/actions/runs/53281627268) at `e1ec5fb`). Re-cited at 0932e65 (LOC-113): CI run [53291588630](https://github.com/CristianScaueru/PaperClip/actions/runs/53291588630/job/165037031808), job "API, acceptance and client tests", success.
 
 ## Goal
 

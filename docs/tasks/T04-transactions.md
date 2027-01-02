@@ -1,6 +1,6 @@
 # T04 — Implement durable mutation and bounded failure handling
 
-- [x] Transactions and bounded failure handling verified at d3b8fa8 (LOC-44); regression checklist item closed at dd06a1f (LOC-97).
+- [x] Transactions and bounded failure handling verified at d3b8fa8 (LOC-44); regression checklist item closed at dd06a1f (LOC-97). Re-cited at 0932e65 (LOC-113): CI run [53291588630](https://github.com/CristianScaueru/PaperClip/actions/runs/53291588630/job/165037031808), job "API, acceptance and client tests", success.
 
 ## Goal
 
