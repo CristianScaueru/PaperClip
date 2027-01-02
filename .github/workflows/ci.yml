@@ -55,8 +55,12 @@ jobs:
         with:
           python-version: "3.11"
       - run: python3 tests/docs/check_links.py
-      - name: UI token file matches style.css and the guideline's contrast table (LOC-65, slice 5A)
+      - name: UI token references and the guideline's contrast table (LOC-65, slice 5A)
         run: python3 -I tests/docs/check_ui_tokens.py
+      - name: No hard-coded colour, font size or spacing outside tokens.css, with the lint's self-test (LOC-72, slice 5B)
+        run: |
+          python3 -I tests/docs/check_ui_literals.py --self-test
+          python3 -I tests/docs/check_ui_literals.py
       - run: python3 tests/deployment/check_stack.py
       - name: Release gate wiring (qualify calls ci.yml, image needs qualify, gating jobs cannot soft-fail)
         run: python3 tests/deployment/check_release_gate.py
