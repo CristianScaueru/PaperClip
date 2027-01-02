@@ -101,10 +101,10 @@ The contrast table below is computed from the token values by `tests/docs/check_
 These rules keep the current focus behaviour (criterion 4).
 
 - **R-KEY-01** Every flow can be completed with the keyboard alone.
-- **R-KEY-02** Opening a delete confirmation dialog moves focus to **Cancel**. The dialog is the native `<dialog>` from `web/src/components/atoms/Dialog.tsx`. (`useDialogs.ts`)
-- **R-KEY-03** Opening a note, or creating one, moves focus to the title field. (`useEditorState.ts`; set in `App.tsx` on open and new note)
-- **R-KEY-04** A leave-confirmation dialog moves focus to **Stay**, the safe choice. This is how the dialog behaves now (`LeaveDialog.tsx`, `autoFocus`). Slice 5D confirms it is intended.
-- **R-KEY-05** Focus moves to an error summary when a note fails to load (`useEditorState.ts`, `role="alert"` with `tabIndex={-1}`).
+- **R-KEY-02** Opening a delete confirmation dialog moves focus to **Cancel**. The dialog is the native `<dialog>` from `web/src/components/atoms/Dialog.tsx`. (`web/src/features/dialogs/useDialogs.ts`)
+- **R-KEY-03** Opening a note, or creating one, moves focus to the title field. (`web/src/features/editor/useEditorState.ts`; set in `App.tsx` on open and new note)
+- **R-KEY-04** A leave-confirmation dialog moves focus to **Stay**, the safe choice. This is how the dialog behaves now (`web/src/features/dialogs/LeaveDialog.tsx`, `autoFocus`). Slice 5D confirms it is intended.
+- **R-KEY-05** Focus moves to an error summary when a note fails to load (`web/src/features/editor/useEditorState.ts`, `role="alert"` with `tabIndex={-1}`).
 
 ## 8. Messages and status
 
