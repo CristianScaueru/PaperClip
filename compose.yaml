@@ -158,6 +158,12 @@ services:
     ports:
       - "127.0.0.1:3000:3000"
       - "127.0.0.1:4318:4318"
+    # PaperClip dashboards (slice 4C). The provider file goes into the image's dashboards provisioning
+    # directory (Grafana reads every *.yaml there), and the dashboard JSON files are mounted at the
+    # path that provider names. Both are read-only. See observability/grafana/provider.yaml.
+    volumes:
+      - ./observability/grafana/provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/paperclip.yaml:ro
+      - ./observability/grafana/dashboards:/otel-lgtm/grafana/paperclip-dashboards:ro
 
 volumes:
   notes-data:

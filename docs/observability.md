@@ -6,7 +6,7 @@ Status: this section describes the intended operator setup for feature 4 ([decis
 | --- | --- | --- |
 | Local Grafana and OTLP collector, Compose profile `observability` | 4B | On branch `loc-82-compose-observability`, not yet merged to `main`. |
 | Application telemetry (spans, metrics, logs), off unless configured | 4A (LOC-80) | Built on branch `loc-80-otel-4a`. Off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Not verified against a running collector from the agents' machine (see the pull request). |
-| Dashboards as files, loaded on start | 4C | **Not built.** Grafana starts without PaperClip dashboards. |
+| Dashboards as files, loaded on start | 4C | Four dashboards in `observability/grafana/dashboards`, loaded by Grafana on start (section 3). Panels fill once the profile runs the app with telemetry on. |
 | Leak test on a running stack and criteria 3-5 | 4F | **Not run.** The in-process leak test is in `tests/test_telemetry.py`. |
 
 Browser telemetry is not part of this release (slice 4D is not being built).
@@ -88,7 +88,8 @@ docker compose -f compose.yaml -f compose.observability.yaml --profile observabi
 
 - Grafana: `http://127.0.0.1:3000`. In this local profile Grafana allows anonymous admin access. Keep the port on loopback; do not publish it.
 - OTLP (HTTP) from the host: `http://127.0.0.1:4318`. The app reaches the same collector inside Compose as `http://otel-lgtm:4318`.
-- Dashboards will open at the Grafana address above once slice 4C adds them. Until then, no PaperClip dashboard exists.
+- The four PaperClip dashboards are in the PaperClip folder at the Grafana address above, loaded from `observability/grafana/dashboards` when the profile starts. No import is needed. They are: API overview, storage, notes activity, and logs and traces by request id (enter an `X-Request-Id` in the variable at the top of that last one).
+- The dashboards use the Prometheus names in `observability/metrics.json` (the names above after OTLP translation, for example `paperclip_http_requests_total`). `tests/observability/check_dashboards.py` checks in CI that the dashboards refer only to names in that file.
 - Plain `docker compose up` does not read `compose.observability.yaml` and does not start the observability profile. The default app sends nothing.
 - `down -v` also deletes the app's notes. Do not use it to stop telemetry.
 

@@ -62,6 +62,8 @@ jobs:
           python3 -I tests/docs/check_ui_literals.py --self-test
           python3 -I tests/docs/check_ui_literals.py
       - run: python3 tests/deployment/check_stack.py
+      - name: Grafana dashboards are valid, have unique uids and refer only to emitted metrics (feature 4C)
+        run: python3 tests/observability/check_dashboards.py
       - name: Release gate wiring (qualify calls ci.yml, image needs qualify, gating jobs cannot soft-fail)
         run: python3 tests/deployment/check_release_gate.py
       - name: Prerequisite graph T01 to T21 (every prerequisite exists, no cycle)
@@ -329,6 +331,34 @@ jobs:
           done
           curl -fsS http://127.0.0.1:3000/api/health
           test "$(otlp_status)" = "200"
+      - name: The four PaperClip dashboards are loaded from files, with no manual import (feature 4C, criterion 3)
+        run: |
+          mkdir -p "$RUNNER_TEMP/observability-evidence"
+          python3 - "$RUNNER_TEMP/observability-evidence/dashboards.json" <<'EOF'
+          import json, sys, time, urllib.request
+          want = {"paperclip-api-overview", "paperclip-storage", "paperclip-notes-activity", "paperclip-logs-traces"}
+          base = "http://127.0.0.1:3000"
+          got, last_error = set(), None
+          for _ in range(60):
+              try:
+                  found = json.load(urllib.request.urlopen(base + "/api/search?type=dash-db&query=PaperClip", timeout=5))
+                  got = {d["uid"] for d in found}
+                  if want <= got:
+                      break
+              except Exception as exc:  # Grafana still starting; retry
+                  last_error = exc
+              time.sleep(2)
+          missing = sorted(want - got)
+          evidence = {"loaded": sorted(got & want), "missing": missing, "last_error": str(last_error) if last_error else None}
+          # Each dashboard must also open by uid, not only appear in the search.
+          for uid in sorted(want & got):
+              dash = json.load(urllib.request.urlopen(base + "/api/dashboards/uid/" + uid, timeout=5))
+              evidence.setdefault("panels", {})[uid] = len(dash["dashboard"]["panels"])
+          with open(sys.argv[1], "w", encoding="utf-8") as f:
+              json.dump(evidence, f, indent=2)
+          print(json.dumps(evidence, indent=2))
+          sys.exit(0 if not missing else 1)
+          EOF
       - name: App is ready and has the OTel variables (no spans yet, LOC-80)
         run: |
           curl -fsS http://127.0.0.1:8080/health/ready

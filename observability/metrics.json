@@ -1,0 +1,21 @@
+{
+  "_about": "The metrics the PaperClip API emits, as Prometheus names after OTLP translation. Dashboards under observability/grafana/dashboards may refer only to these names (checked by tests/observability/check_dashboards.py). The source of truth is api/telemetry.py (LOC-80, slice 4A); the OTel names there are listed in docs/observability.md section 2. Histograms are listed by base name; the checker expands _bucket, _count and _sum.",
+  "metrics": [
+    {"name": "paperclip_http_requests_total", "type": "counter", "source": "api/telemetry.py paperclip.http.requests"},
+    {"name": "paperclip_http_request_duration_seconds", "type": "histogram", "source": "api/telemetry.py paperclip.http.request.duration"},
+    {"name": "paperclip_http_request_body_size_bytes", "type": "histogram", "source": "api/telemetry.py paperclip.http.request.body.size"},
+    {"name": "paperclip_http_response_body_size_bytes", "type": "histogram", "source": "api/telemetry.py paperclip.http.response.body.size"},
+    {"name": "paperclip_http_requests_in_flight", "type": "gauge", "source": "api/telemetry.py paperclip.http.requests.in_flight"},
+    {"name": "paperclip_api_events_total", "type": "counter", "source": "api/telemetry.py paperclip.api.events"},
+    {"name": "paperclip_storage_transaction_duration_seconds", "type": "histogram", "source": "api/telemetry.py paperclip.storage.transaction.duration"},
+    {"name": "paperclip_storage_transaction_attempts", "type": "histogram", "source": "api/telemetry.py paperclip.storage.transaction.attempts"},
+    {"name": "paperclip_storage_errors_total", "type": "counter", "source": "api/telemetry.py paperclip.storage.errors"},
+    {"name": "paperclip_readiness_ratio", "type": "gauge", "source": "api/telemetry.py paperclip.readiness"},
+    {"name": "paperclip_notes_count", "type": "gauge", "source": "api/telemetry.py paperclip.notes.count"},
+    {"name": "paperclip_folders_count", "type": "gauge", "source": "api/telemetry.py paperclip.folders.count"},
+    {"name": "paperclip_database_size_bytes", "type": "gauge", "source": "api/telemetry.py paperclip.database.size"},
+    {"name": "paperclip_wal_size_bytes", "type": "gauge", "source": "api/telemetry.py paperclip.wal.size"},
+    {"name": "paperclip_process_cpu_time_seconds_total", "type": "counter", "source": "api/telemetry.py paperclip.process.cpu.time"},
+    {"name": "paperclip_process_memory_rss_bytes", "type": "gauge", "source": "api/telemetry.py paperclip.process.memory.rss"}
+  ]
+}
