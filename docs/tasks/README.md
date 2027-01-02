@@ -1,10 +1,10 @@
 # Implementation roadmap
 
-Status: **21 planned repository tasks, all unchecked**. This backlog does not implement features, create execution tickets or launch work. Read the [engineering principles](../engineering-principles.md), [product definition](../README.md) and [scenario traceability](traceability.md) first. Source requirements take precedence over proposed layouts; API language and unresolved technologies are not selected here.
+Status: **21 planned repository tasks; 15 ticked (T01–T14 and T16), 6 open (T15, T17–T21)**. Open tasks: T15 keeps its O15 box open (not verifiable on this runner); T17 and T18–T21 have open gates (see the task files and [traceability](traceability.md)). This backlog does not implement features, create execution tickets or launch work. Read the [engineering principles](../engineering-principles.md), [product definition](../README.md) and [scenario traceability](traceability.md) first. Source requirements take precedence over proposed layouts; API language and unresolved technologies are not selected here.
 
 ## How to execute
 
-Complete the decision gates in T01, then follow the dependency table. Each task specifies source links, concrete steps, contracts, failures, acceptance checks and required evidence. Check a task only after its implementation and checks pass. Paths in tasks are proposals and may be adapted to the selected stack without changing contracts. No runtime checks have been performed by this documentation task.
+Complete the decision gates in T01, then follow the dependency table. Each task specifies source links, concrete steps, contracts, failures, acceptance checks and required evidence. Check a task only after its implementation and checks pass. Paths in tasks are proposals and may be adapted to the selected stack without changing contracts. A tick follows the task file's own status line and open checklist items; the evidence for each tick is cited in that file.
 
 ## Ordered tasks and dependencies
 
@@ -12,22 +12,22 @@ Dependencies mean finish-to-start. The table is a topological order; all prerequ
 
 | Status | Task | Prerequisites |
 | --- | --- | --- |
-| [ ] | [T01 — Resolve architecture and release decision gates](T01-decisions.md) | None |
-| [ ] | [T02 — Establish module boundaries and reproducible tooling](T02-tooling.md) | [T01](T01-decisions.md) |
-| [ ] | [T03 — Implement schema, ownership and explicit initialization](T03-storage.md) | [T02](T02-tooling.md) |
-| [ ] | [T04 — Implement durable mutation and bounded failure handling](T04-transactions.md) | [T03](T03-storage.md) |
-| [ ] | [T05 — Implement canonical validation and Unicode rules](T05-validation.md) | [T02](T02-tooling.md) |
-| [ ] | [T06 — Implement discovery, representations and HTTP errors](T06-http-contract.md) | [T04](T04-transactions.md), [T05](T05-validation.md) |
-| [ ] | [T07 — Implement note reads and stable keyset pagination](T07-reads-pagination.md) | [T06](T06-http-contract.md) |
-| [ ] | [T08 — Implement atomic keyed note creation](T08-create-replay.md) | [T07](T07-reads-pagination.md) |
-| [ ] | [T09 — Implement conditional note edits and deletion](T09-conditional-writes.md) | [T08](T08-create-replay.md) |
-| [ ] | [T10 — Implement folders, moves and literal global search](T10-folders-search.md) | [T09](T09-conditional-writes.md) |
-| [ ] | [T11 — Build API adapter and accessible navigation shell](T11-web-shell.md) | [T10](T10-folders-search.md) |
-| [ ] | [T12 — Build local editor and safe Markdown preview](T12-editor-preview.md) | [T11](T11-web-shell.md) |
-| [ ] | [T13 — Implement explicit save and uncertain-outcome state machine](T13-save-state.md) | [T12](T12-editor-preview.md) |
-| [ ] | [T14 — Implement conflict review and unsaved navigation](T14-conflicts-navigation.md) | [T13](T13-save-state.md) |
+| [x] | [T01 — Resolve architecture and release decision gates](T01-decisions.md) | None |
+| [x] | [T02 — Establish module boundaries and reproducible tooling](T02-tooling.md) | [T01](T01-decisions.md) |
+| [x] | [T03 — Implement schema, ownership and explicit initialization](T03-storage.md) | [T02](T02-tooling.md) |
+| [x] | [T04 — Implement durable mutation and bounded failure handling](T04-transactions.md) | [T03](T03-storage.md) |
+| [x] | [T05 — Implement canonical validation and Unicode rules](T05-validation.md) | [T02](T02-tooling.md) |
+| [x] | [T06 — Implement discovery, representations and HTTP errors](T06-http-contract.md) | [T04](T04-transactions.md), [T05](T05-validation.md) |
+| [x] | [T07 — Implement note reads and stable keyset pagination](T07-reads-pagination.md) | [T06](T06-http-contract.md) |
+| [x] | [T08 — Implement atomic keyed note creation](T08-create-replay.md) | [T07](T07-reads-pagination.md) |
+| [x] | [T09 — Implement conditional note edits and deletion](T09-conditional-writes.md) | [T08](T08-create-replay.md) |
+| [x] | [T10 — Implement folders, moves and literal global search](T10-folders-search.md) | [T09](T09-conditional-writes.md) |
+| [x] | [T11 — Build API adapter and accessible navigation shell](T11-web-shell.md) | [T10](T10-folders-search.md) |
+| [x] | [T12 — Build local editor and safe Markdown preview](T12-editor-preview.md) | [T11](T11-web-shell.md) |
+| [x] | [T13 — Implement explicit save and uncertain-outcome state machine](T13-save-state.md) | [T12](T12-editor-preview.md) |
+| [x] | [T14 — Implement conflict review and unsaved navigation](T14-conflicts-navigation.md) | [T13](T13-save-state.md) |
 | [ ] | [T15 — Build folder, search and deletion interactions](T15-organization-ui.md) | [T14](T14-conflicts-navigation.md) |
-| [ ] | [T16 — Deliver independent API client and contract guide](T16-client-examples.md) | [T10](T10-folders-search.md) |
+| [x] | [T16 — Deliver independent API client and contract guide](T16-client-examples.md) | [T10](T10-folders-search.md) |
 | [ ] | [T17 — Implement readiness, orderly shutdown and diagnostics](T17-health-shutdown.md) | [T10](T10-folders-search.md) |
 | [ ] | [T18 — Package API and web in one reproducible image](T18-docker.md) | [T15](T15-organization-ui.md), [T16](T16-client-examples.md), [T17](T17-health-shutdown.md) |
 | [ ] | [T19 — Deliver Portainer CE first-use and reuse deployment](T19-portainer.md) | [T18](T18-docker.md) |
