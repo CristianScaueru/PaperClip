@@ -1,0 +1,3 @@
+# MCP server dependencies (LOC-77, slice 9A). The notes app image uses the repository's
+# requirements.txt, which does not list these packages. Needs Python 3.11 or later.
+mcp==2.4.1
