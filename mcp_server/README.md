@@ -1,4 +1,6 @@
-# PaperClip MCP server (slice 9A)
+# PaperClip MCP server (slices 9A and 9B)
+
+The setup guide, the sample client configuration and the security notes are in [docs/mcp.md](../docs/mcp.md). Read its security section before you connect an assistant.
 
 A local [Model Context Protocol](https://modelcontextprotocol.io) server that lets an assistant list,
 search, read, create, edit, move and (when enabled) delete notes and folders. It talks over **stdio**
@@ -55,4 +57,4 @@ From `mcp_server/`, with the dependencies installed:
 python3 -m unittest discover -s tests -t .
 ```
 
-The tests are not yet run by CI. Wiring them into CI is slice 9B.
+CI job `mcp-server` (`.github/workflows/mcp.yml`) runs these tests, then starts the notes app on a fresh store and runs `tests/started_api_check.py` against it over stdio. The setup page is checked by `tests/docs/check_mcp_setup.py`.
