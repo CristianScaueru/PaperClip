@@ -95,8 +95,13 @@ function App() {
     finally {if (epoch === listEpoch.current) setListBusy(false);}
   }
   // Reloads that return to the same list (after a note, save, move or delete) keep the loaded position.
+  // A note deleted in this tab leaves the rendered rows at once, so a failed reload can never show it as if it still exists.
   function loadedCount() {return pageRef.current?.items.length ?? 0;}
-  function reloadList() {void loadList(viewRef.current, root, undefined, loadedCount());}
+  function reloadList(removedId?: string) {
+    const remaining = (pageRef.current?.items ?? []).filter(n => n.id !== removedId).length;
+    if (removedId) setPage(previous => previous && {...previous, items: previous.items.filter(n => n.id !== removedId)});
+    void loadList(viewRef.current, root, undefined, remaining);
+  }
   function sameView(a: View, b: View) {return a.kind === b.kind && a.folder?.id === b.folder?.id && (a.query ?? '') === (b.query ?? '');}
   function route(path: string, replace = false) {
     if (replace) history.replaceState({view: viewRef.current, i: index.current}, '', path);
@@ -306,7 +311,7 @@ function App() {
         }
       }
       // Return to the list the note was opened from; replace the deleted note's entry so Back cannot reopen it.
-      setDialog(undefined); setEditor(undefined); setMessage(notice); route(viewPath(viewRef.current), true); reloadList();
+      setDialog(undefined); setEditor(undefined); setMessage(notice); route(viewPath(viewRef.current), true); reloadList(e.baseline!.body.id);
     }});
   }
   const label = view.kind === 'folder' ? view.folder!.name : view.kind === 'unfiled' ? 'Unfiled' : view.kind === 'search' ? `Search: ${view.query}` : 'All notes';
