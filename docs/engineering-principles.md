@@ -10,8 +10,8 @@ Each principle below is an **established requirement** derived from its source. 
 
 - **Source:** [Precise definition](README.md#scope-and-chosen-defaults).
 - **Rationale:** A narrow product can be implemented and operated predictably.
-- **Implementation consequences:** Enforce explicit saves, flat folders and one instance; exclude auth, backup/restore, history, offline queues and connectors.
-- **Verify:** Review every route, dependency and feature against the nine flows.
+- **Implementation consequences:** Enforce explicit saves, flat folders and one instance; exclude auth, backup/restore, history, offline queues and provider-specific connectors except MCP. Follow-on features are allowed by [decision 0003](decisions/0003-follow-on-features.md), which also allows more dependencies for observability and MCP; version 1 stays within the original limits.
+- **Verify:** Review every route, dependency and feature against the nine flows and, for follow-on features, against decision 0003.
 
 <a id="ep-02"></a>
 
