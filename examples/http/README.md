@@ -58,6 +58,14 @@ later steps depend on earlier responses. It prints the request path and the resu
 the response bodies. Exit status is `0` when everything matches, `1` on a mismatch, and `2`
 when a file cannot be parsed.
 
+## Continuous integration
+
+The CI job `http-examples` in `.github/workflows/ci.yml` runs these files unchanged against
+a freshly initialized server on `http://127.0.0.1:8080`, the `@baseUrl` in the files. It
+fails on any status or `code` that differs from an `Expect` comment. Its assets directory
+holds a placeholder `index.html`, because the API is not ready without one; the examples
+call only `/api` and `/health`.
+
 ### Why not httpyac
 
 [httpyac](https://httpyac.github.io/) 6.16.7 runs `01-discovery.http` unchanged. It does not

@@ -52,6 +52,8 @@ jobs:
         with:
           python-version: "3.11"
       - run: python3 tests/docs/check_links.py
+      - name: UI token file matches style.css and the guideline's contrast table (LOC-65, slice 5A)
+        run: python3 -I tests/docs/check_ui_tokens.py
       - run: python3 tests/deployment/check_stack.py
       - name: Release gate wiring (qualify calls ci.yml, image needs qualify, gating jobs cannot soft-fail)
         run: python3 tests/deployment/check_release_gate.py
@@ -114,6 +116,55 @@ jobs:
           name: client-examples
           path: ${{ runner.temp }}/client-examples
           if-no-files-found: warn
+
+  web-unit:
+    name: Web unit tests (Markdown text transformations, feature 7A)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - run: npm run test:unit
+        working-directory: web
+  http-examples:
+    # LOC-70 (feature 3B): the .http request files in examples/http run against a freshly
+    # initialized server on the address their @baseUrl names. The runner fails on any status
+    # or error code that differs from the "# Expect:" comment above the request.
+    name: HTTP request examples against a fresh server
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - name: Start server on a fresh initialized store (port 8080, the @baseUrl in the files)
+        env:
+          DATA_DIR: ${{ runner.temp }}/http-examples-data
+          ASSETS_DIR: ${{ runner.temp }}/http-examples-assets
+        run: |
+          mkdir -p "$DATA_DIR" "$ASSETS_DIR"
+          # The API reports not-ready without an index.html in its assets directory. The
+          # examples call only /api and /health, so a placeholder page is enough here.
+          echo '<!doctype html><title>examples</title>' > "$ASSETS_DIR/index.html"
+          python -m api init --data "$DATA_DIR"
+          nohup python -m api serve --data "$DATA_DIR" --assets "$ASSETS_DIR" --port 8080 > "$RUNNER_TEMP/http-examples-server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health/ready > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/http-examples-server.log"
+          exit 1
+      - name: Run every example file top to bottom (fails on an unexpected status)
+        run: python3 examples/http/run_examples.py
+      - name: Show server log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/http-examples-server.log" || true
 
   web-and-browser:
     name: Web build and browser tests
@@ -192,3 +243,68 @@ jobs:
       - name: Remove the stack and its CI volume
         if: always()
         run: docker compose --profile e2e --profile api-tests down -v
+
+  observability:
+    # LOC-82 (feature 4B): the Compose observability profile. Plain `docker compose config` must
+    # equal main's output (the default stack does not change). The profile starts Grafana and the
+    # OTLP collector (grafana/otel-lgtm), the app runs with the OTel variables, and the memory of
+    # the stack is sampled. App spans are not checked here; they arrive with LOC-80.
+    name: Compose observability profile (plain config unchanged, Grafana and collector healthy, memory sample)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Plain config equals main's plain config; profile config is valid
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin main
+          mkdir -p "$RUNNER_TEMP/main-tree"
+          git archive FETCH_HEAD | tar -x -C "$RUNNER_TEMP/main-tree"
+          docker compose config > "$RUNNER_TEMP/plain-branch.yaml"
+          (cd "$RUNNER_TEMP/main-tree" && docker compose config > "$RUNNER_TEMP/plain-main.yaml")
+          # Compose prints absolute build paths; replace each checkout root before comparing.
+          sed -i "s#$GITHUB_WORKSPACE#ROOT#g" "$RUNNER_TEMP/plain-branch.yaml"
+          sed -i "s#$RUNNER_TEMP/main-tree#ROOT#g" "$RUNNER_TEMP/plain-main.yaml"
+          diff -u "$RUNNER_TEMP/plain-main.yaml" "$RUNNER_TEMP/plain-branch.yaml"
+          echo "plain config identical to main"
+          docker compose --profile observability config --quiet
+          docker compose -f compose.yaml -f compose.observability.yaml --profile observability config --quiet
+      - name: Start the app and the observability stack (empty volume)
+        run: docker compose -f compose.yaml -f compose.observability.yaml --profile observability up -d --build --wait app otel-lgtm
+      - name: Grafana and the OTLP collector answer (up to 4 minutes)
+        run: |
+          otlp_status() { curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:4318/v1/traces || true; }
+          for i in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:3000/api/health > /dev/null 2>&1 && [ "$(otlp_status)" = "200" ]; then
+              echo "Grafana and collector answer after about $((i * 2)) seconds"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:3000/api/health
+          test "$(otlp_status)" = "200"
+      - name: App is ready and has the OTel variables (no spans yet, LOC-80)
+        run: |
+          curl -fsS http://127.0.0.1:8080/health/ready
+          docker compose -f compose.yaml -f compose.observability.yaml --profile observability exec -T app \
+            python -c "import os; assert os.environ['OTEL_EXPORTER_OTLP_ENDPOINT'] == 'http://otel-lgtm:4318'; print('OTLP endpoint', os.environ['OTEL_EXPORTER_OTLP_ENDPOINT'])"
+      - name: Memory of the running stack (docker stats after 30 seconds idle)
+        run: |
+          sleep 30
+          mkdir -p "$RUNNER_TEMP/observability-evidence"
+          docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}\t{{.CPUPerc}}' | tee "$RUNNER_TEMP/observability-evidence/docker-stats.txt"
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose -f compose.yaml -f compose.observability.yaml --profile observability logs --no-color otel-lgtm app || true
+      - name: Keep memory sample and logs
+        if: always()
+        run: docker compose -f compose.yaml -f compose.observability.yaml --profile observability logs --no-color > "$RUNNER_TEMP/observability-evidence/compose.log" 2>&1 || true
+      - name: Upload the observability evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: observability-evidence
+          path: ${{ runner.temp }}/observability-evidence
+          if-no-files-found: warn
+      - name: Remove the stack and its volumes
+        if: always()
+        run: docker compose -f compose.yaml -f compose.observability.yaml --profile observability down -v

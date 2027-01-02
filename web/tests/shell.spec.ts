@@ -144,8 +144,9 @@ test('keyboard activation opens a note card and focus moves into the editor', as
 
 test('Load more appends the next page once, without duplicates', async ({page, request}) => {
   // The API pages at 50; create enough notes that a second page is guaranteed.
+  // One at a time: a burst of parallel creates contends for the SQLite write lock and can return 503 database_busy.
   const token = unique('Paging');
-  await Promise.all(Array.from({length: 52}, (_, i) => createNoteApi(request, `${token} ${i}`, '')));
+  for (let i = 0; i < 52; i++) await createNoteApi(request, `${token} ${i}`, '');
   await page.goto('/');
   await expect(page.locator('.note-card')).toHaveCount(50);
   const before = await page.locator('.note-card').evaluateAll(cards => cards.map(c => c.getAttribute('data-id')));

@@ -19,8 +19,9 @@ PaperClip is a small, self-hosted notes app for writing Markdown, organizing not
 | Storage | `/data/paperclip.sqlite3`, with the entire `/data` directory on retained local named volume `paperclip-data`, including SQLite sidecars. One instance, one host, one database. |
 | Access | No built-in authentication, accounts, API tokens or per-user permissions. Default loopback binding; private network exposure is explicit. Anyone who reaches the API can read/change all notes. CORS is not access control. |
 | Reliability | Bounded contention/restarts, readiness based on database read/write health, orderly shutdown, explicit errors and recovery using intact retained storage. No high availability or protection against lost disks. |
+| Follow-on features | Nine features accepted on 2027-01-02, not part of version 1. Each is limited by [decision 0003](decisions/0003-follow-on-features.md). Observability and MCP may add dependencies; MCP is the only provider-specific connector allowed. |
 
-Out of scope: application backup/restore, trash, undo/history, nested folders, tags, attachments, advanced databases, real-time collaboration, offline write queues, browser draft recovery, provider-specific connectors, webhooks and replication. An external access gateway may protect a deployment, but does not become a built-in app feature.
+Out of scope: application backup/restore, trash, undo/history, nested folders, tags, attachments, advanced databases, real-time collaboration, offline write queues, browser draft recovery, provider-specific connectors except MCP (see [decision 0003](decisions/0003-follow-on-features.md)), webhooks and replication. An external access gateway may protect a deployment, but does not become a built-in app feature.
 
 ## Main flows
 

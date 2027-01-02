@@ -35,7 +35,10 @@ RUN groupadd --system --gid 10001 paperclip \
 
 WORKDIR /app
 COPY requirements.txt ./
-RUN python -m pip install -r requirements.txt
+# --no-compile: pip's byte-compiled .pyc files embed the source mtime, which is the build-time
+# clock, so two builds of the same inputs would differ. Without it the image is reproducible
+# (LOC-115). Python compiles modules on first import instead.
+RUN python -m pip install --no-compile -r requirements.txt
 
 COPY api/ ./api/
 COPY --from=web-build /src/web/dist ./web/dist

@@ -45,6 +45,7 @@ Expected output: `Initialized. Ordinary starts now require this database and mar
 - This creates the `paperclip-data` volume if it does not exist, and Docker gives it the image's `10001` ownership. Do **not** pre-create it with `docker volume create`, which produces a root-owned volume that initialization cannot write to.
 - Running `init` against a non-empty volume refuses and leaves existing files untouched.
 - If a previous initialization was interrupted, the store is diagnosed rather than repaired or repeated. Preserve the volume and investigate.
+- **First use and reuse are kept apart on purpose.** This section is the only first-use step. The server fails closed: an uninitialized volume is refused at start, and `init` refuses a non-empty volume, so reuse cannot be mistaken for first use without a visible error. The Portainer stack deploy in section 3 does not run `init`. On a brand-new volume, run this section before deploying the stack; a deploy without it stops with an uninitialized-store refusal and leaves the volume unchanged.
 
 ## 3. Deploy the stack in Portainer CE
 

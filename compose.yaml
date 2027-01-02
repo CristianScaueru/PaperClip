@@ -12,6 +12,8 @@
 #   docker compose --profile e2e run --rm e2e                   # Chromium browser tests, against app-e2e
 #   docker compose --profile e2e rm -sf app-e2e && docker volume rm paperclip-local_e2e-data
 #                                                               # discard the browser-test app and its data
+#   docker compose -f compose.yaml -f compose.observability.yaml --profile observability up --build --wait app
+#                                                               # app plus local Grafana stack (observability profile)
 #   docker compose down                                         # stop; notes are kept
 #   docker compose down -v                                      # stop AND delete all local notes
 #
@@ -140,6 +142,21 @@ services:
       - sh
       - -c
       - npm ci --no-audit --no-fund && npx playwright test
+
+  # Local observability stack (profile "observability"): the Grafana all-in-one image with an
+  # OpenTelemetry collector, metrics, logs, traces and Grafana in one container. Local use only;
+  # data is kept inside the container and is lost on `docker compose down`. Not part of the
+  # production stack (deploy/portainer/paperclip-stack.yml).
+  #   Grafana:      http://127.0.0.1:3000   (anonymous admin, local only)
+  #   OTLP (HTTP):  http://127.0.0.1:4318   (the app reaches it as http://otel-lgtm:4318)
+  # The app is pointed at this collector by compose.observability.yaml, which is used with this
+  # profile (see the commands at the top of this file). Without that overlay nothing is sent.
+  otel-lgtm:
+    profiles: ["observability"]
+    image: grafana/otel-lgtm:0.44.0@sha256:9fe7517699e00adb1573b52f5c6217813b1360090629e1f115e2d9f5721a53a2
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:4318:4318"
 
 volumes:
   notes-data:
