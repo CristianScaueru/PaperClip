@@ -1,6 +1,6 @@
 # T08 — Implement atomic keyed note creation
 
-- [x] Implemented; keyed note creation verified at d3b8fa8 (LOC-44).
+- [x] Implemented; keyed note creation verified at d3b8fa8 (LOC-44). Re-cited at 0932e65 (LOC-113): CI run [53291588630](https://github.com/CristianScaueru/PaperClip/actions/runs/53291588630/job/165037031808), job "API, acceptance and client tests", success.
 
 ## Goal
 
