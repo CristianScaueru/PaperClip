@@ -1,5 +1,9 @@
 import type {RefObject} from 'react';
 import type {Folder} from '../../api';
+import {Button} from '../../components/atoms/Button';
+import {SelectField} from '../../components/atoms/SelectField';
+import {StatusText} from '../../components/atoms/StatusText';
+import {TextArea, TextField} from '../../components/atoms/TextField';
 import type {Editor} from '../../editor';
 import {Preview} from '../../Preview';
 import {ConflictPanel} from './ConflictPanel';
@@ -14,18 +18,18 @@ export function EditorPanel({status, backLabel, onBack, loadingNote, loadError, 
 }) {
   const bytes = editor ? new TextEncoder().encode(editor.draft.content).length.toLocaleString() : '';
   return <section className="editor" aria-label="Editor">
-    <button className="back" onClick={onBack}>← Back to {backLabel}</button>
-    {loadingNote && <p role="status">Loading note…</p>}{loadError && <div role="alert" tabIndex={-1} ref={errorRef}><h2>{loadError}</h2><button onClick={onRetryLoad}>Retry opening note</button></div>}
+    <Button className="back" onClick={onBack}>← Back to {backLabel}</Button>
+    {loadingNote && <StatusText as="p">Loading note…</StatusText>}{loadError && <div role="alert" tabIndex={-1} ref={errorRef}><h2>{loadError}</h2><Button onClick={onRetryLoad}>Retry opening note</Button></div>}
     {editor && <>
-      <div className="editor-actions"><span role="status" aria-live="polite">{status}</span><button className="primary" disabled={editor.busy || !!editor.conflict || editor.missing} onClick={onSave}>{editor.pending ? 'Retry / reconcile' : editor.error && !editor.conflict && !editor.missing ? 'Retry save' : 'Save'}</button></div>
+      <div className="editor-actions"><StatusText polite>{status}</StatusText><Button className="primary" disabled={editor.busy || !!editor.conflict || editor.missing} onClick={onSave}>{editor.pending ? 'Retry / reconcile' : editor.error && !editor.conflict && !editor.missing ? 'Retry save' : 'Save'}</Button></div>
       {editor.error && <p role="alert" className="error">{editor.error}</p>}
       {editor.conflict && <ConflictPanel conflict={editor.conflict} onKeepEditing={onKeepEditing} onUseSaved={onUseSaved} onReviewSave={onReviewSave}/>}
-      {editor.missing && <button onClick={onCreateMissing}>Create explicitly as a new note</button>}
-      <label className="title-label" htmlFor="title">Title</label><input ref={titleRef} id="title" className="note-title" value={editor.draft.title} placeholder="Untitled note" onChange={e => onTitle(e.target.value)}/>
-      <div className="location"><label htmlFor="folder">Location</label><select id="folder" value={editor.folderId || ''} disabled={!editor.baseline || editor.busy || !!editor.pending || !!editor.conflict} onChange={e => onMove(e.target.value || null)}><option value="">Unfiled</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select><span>Ctrl / ⌘ S to save</span></div>
-      <div className="tabs"><button aria-pressed={tab === 'edit'} onClick={() => onTab('edit')}>Edit</button><button aria-pressed={tab === 'preview'} onClick={() => onTab('preview')}>Preview</button></div>
-      <div className={`writing tab-${tab}`}><div className="source"><label htmlFor="content">Markdown</label><textarea id="content" spellCheck value={editor.draft.content} onChange={e => onContent(e.target.value)} placeholder="Start writing here…"/></div><div className="preview"><h2>Preview</h2><Preview content={editor.draft.content}/></div></div>
-      <footer><span>{bytes} bytes · Markdown</span>{editor.baseline && <button className="danger" disabled={editor.busy || !!editor.pending || !!editor.conflict} onClick={onDelete}>Delete note</button>}</footer>
+      {editor.missing && <Button onClick={onCreateMissing}>Create explicitly as a new note</Button>}
+      <TextField ref={titleRef} id="title" label="Title" labelClassName="title-label" className="note-title" value={editor.draft.title} placeholder="Untitled note" onChange={e => onTitle(e.target.value)}/>
+      <div className="location"><SelectField id="folder" label="Location" value={editor.folderId || ''} disabled={!editor.baseline || editor.busy || !!editor.pending || !!editor.conflict} onChange={e => onMove(e.target.value || null)}><option value="">Unfiled</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</SelectField><span>Ctrl / ⌘ S to save</span></div>
+      <div className="tabs"><Button aria-pressed={tab === 'edit'} onClick={() => onTab('edit')}>Edit</Button><Button aria-pressed={tab === 'preview'} onClick={() => onTab('preview')}>Preview</Button></div>
+      <div className={`writing tab-${tab}`}><div className="source"><TextArea id="content" label="Markdown" spellCheck value={editor.draft.content} onChange={e => onContent(e.target.value)} placeholder="Start writing here…"/></div><div className="preview"><h2>Preview</h2><Preview content={editor.draft.content}/></div></div>
+      <footer><span>{bytes} bytes · Markdown</span>{editor.baseline && <Button className="danger" disabled={editor.busy || !!editor.pending || !!editor.conflict} onClick={onDelete}>Delete note</Button>}</footer>
     </>}
   </section>;
 }
