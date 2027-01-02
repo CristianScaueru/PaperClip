@@ -146,6 +146,16 @@ test('AC9: Plain text opens the saved source as text in a new tab', async ({page
   await tab.close();
 });
 
+test('raw HTML on the view is shown as plain visible text, the same as in the editor preview', async ({page, request}) => {
+  const body = '<b>bold</b> text\n\n<div class="block-raw">block html</div>\n\n# Kept';
+  const note = await createNoteApi(request, unique('Raw HTML view'), body);
+  await page.goto(`/notes/${note.id}/view`);
+  await expect(page.locator('main.note-view')).toContainText('<b>bold</b> text');
+  await expect(page.locator('main.note-view')).toContainText('<div class="block-raw">block html</div>');
+  await expect(page.locator('main.note-view b, main.note-view .block-raw')).toHaveCount(0);
+  await expect(page.locator('main.note-view h1')).toHaveText('Kept');
+});
+
 test('AC4: plain is the saved source byte for byte, with the text content type and nosniff', async ({request}) => {
   const body = 'line one\r\n  <b>raw</b> and `code`\n\nnon-ASCII: café ✓\n';
   const note = await createNoteApi(request, unique('Plain bytes'), body);

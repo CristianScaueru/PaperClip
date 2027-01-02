@@ -82,6 +82,33 @@ test('E3 unsafe content runs nothing, loads nothing and keeps the source saveabl
   expect(remote).toEqual([]);
 });
 
+test('raw HTML in the editor preview is shown as plain visible text: inline, block, script, image handler and iframe create no elements or requests', async ({page}) => {
+  const dialogs: string[] = [];
+  page.on('dialog', d => {dialogs.push(d.message()); void d.dismiss();});
+  const remote: string[] = [];
+  page.on('request', r => {if (r.url().includes('unsafe-remote.test')) remote.push(r.url());});
+  const body = [
+    '<b>bold</b> and <em>em</em>',
+    '',
+    '<div class="block-raw">block html</div>',
+    '',
+    '<script>window.pwned = 3</script>',
+    '',
+    '<img src="https://unsafe-remote.test/y.png" onerror="window.pwned = 4">',
+    '',
+    '<iframe src="https://unsafe-remote.test/frame2"></iframe>',
+  ].join('\n');
+  await newDraft(page, body);
+  await expect(preview(page)).toContainText('<b>bold</b> and <em>em</em>');
+  await expect(preview(page)).toContainText('<div class="block-raw">block html</div>');
+  await expect(preview(page)).toContainText('<script>window.pwned = 3</script>');
+  await expect(preview(page)).toContainText('<img src="https://unsafe-remote.test/y.png" onerror="window.pwned = 4">');
+  await expect(preview(page).locator('b, em, .block-raw, script, iframe, img')).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).pwned)).toBeUndefined();
+  expect(dialogs).toEqual([]);
+  expect(remote).toEqual([]);
+});
+
 test('E4 remote images stay placeholders with no request, and links open only on explicit activation', async ({page, context}) => {
   const requests: string[] = [];
   page.on('request', r => {if (r.url().includes('placeholder-remote.test')) requests.push(r.url());});
