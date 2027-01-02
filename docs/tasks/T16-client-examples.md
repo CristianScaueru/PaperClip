@@ -1,6 +1,6 @@
 # T16 — Deliver independent API client and contract guide
 
-- [x] Implemented and client-tested at d3b8fa8 (LOC-44). Container run of the documented examples proven in CI at e1ec5fb (LOC-98, run [53281627268](https://github.com/CristianScaueru/PaperClip/actions/runs/53281627268)).
+- [x] Implemented and client-tested at d3b8fa8 (LOC-44). Container run of the documented examples proven in CI at e1ec5fb (LOC-98, run [53281627268](https://github.com/CristianScaueru/PaperClip/actions/runs/53281627268)). Re-cited at 0932e65 (LOC-113): CI run [53291588630](https://github.com/CristianScaueru/PaperClip/actions/runs/53291588630/job/165037031928), job "Documented client examples", success.
 
 ## Goal
 
