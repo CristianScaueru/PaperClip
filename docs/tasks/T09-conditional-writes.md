@@ -1,6 +1,6 @@
 # T09 — Implement conditional note edits and deletion
 
-- [ ] Planned; not started.
+- [x] Implemented; conditional writes verified at d3b8fa8 (LOC-44).
 
 ## Goal
 
@@ -45,9 +45,9 @@ Delete timeout is uncertain until GET; a present note requires explicit client r
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. Command: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1). Named tests, all OK: `test_T09_second_writer_with_same_revision_gets_412_and_content_is_winner`, `test_T09_stale_delete_cannot_remove_winner` (412; note intact), `test_T09_put_keeps_folder_and_url_and_rejects_membership_field`, `test_T09_deleting_last_member_keeps_folder_and_unrelated_notes`, `test_T09_lost_success_reconciled_by_get_and_deleted_id_inert`. Result: PASS.
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Covered: concurrent competing PUTs (`test_concurrent_equal_creates_and_competing_updates`: two threads, one 200 and one 412); stale-delete refusal; lost-success reconciliation by GET; deleted id stays inert.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows A05 and A07 cite the d3b8fa8 runs.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Prerequisite T08 acceptance criteria are met.
 
 [Back to roadmap](README.md)
