@@ -35,8 +35,34 @@ folder paths by hand.
 `GET /api/openapi.json` returns the OpenAPI 3.1 document for version 1 of the API. Its
 description tells clients to start at `/api/` and follow `links`: the paths it lists are there
 so that people and tools can see what exists, not so that clients can build URLs by hand.
-`GET /api/docs` is a page that links to the document. In this version the page is static; a
-Swagger UI page replaces it in a later slice.
+`GET /api/docs` is a read-only Swagger UI page that renders the document. It is served by the app
+from files bundled in the image (`web/dist/swagger-ui/`), so it needs no other origin or container.
+"Try it out" is off for every operation: the page only reads the description. To call the API, use
+the examples in `examples/http/`.
+
+The page is the one exception to two rules. It answers `text/html` under `/api`, which the JSON-only
+rule would otherwise refuse (`api/app.py` exempts `/api/docs` by path). It also carries a relaxed
+Content-Security-Policy header, which is the only response in the app with that header:
+
+```
+default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+```
+
+Compared with the strict header used everywhere else (`img-src 'none'`), one source changes:
+`img-src` allows `data:` images. Swagger UI 5.36.0 draws its icons from `data:` URIs in its stylesheet, and
+without this source three of them are refused. `style-src` stays `'self'`: expanding every operation in
+Chromium with that policy produced no Content-Security-Policy violation, so the page does not need
+`'unsafe-inline'`. Both checks were run in Chromium for LOC-76, and the negative control (`style-src 'none'`)
+showed that violations are reported.
+
+`script-src` stays `'self'` with no `'unsafe-eval'`, and there is no inline script: the configuration is
+`/swagger-ui/swagger-init.js`. Nothing on the page names another origin. The configuration sets
+`validatorUrl: null`, so the description is not sent to the public validator, and `connect-src` falls back
+to `'self'`. The files are `/swagger-ui/swagger-ui.css`, `/swagger-ui/swagger-ui-bundle.js` and
+`/swagger-ui/swagger-init.js`. They are copied into the image by `swagger/build.sh` from the versions pinned
+in `swagger/package.json` and `swagger/package-lock.json` (swagger-ui-dist 5.36.0, Apache-2.0, with its
+`LICENSE`). npm runs with `--ignore-scripts`. The relaxed header applies to `/api/docs` only; every other
+page keeps the strict header, and `tests/test_swagger_ui.py` checks both.
 
 The document is hand-written in `api/openapi.json`. `tests/test_openapi.py` keeps it in step with
 the app. It validates the document against OpenAPI 3.1, compares its paths and methods with the
