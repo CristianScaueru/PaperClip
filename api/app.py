@@ -12,7 +12,8 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import uuid
 from http import HTTPStatus
 from .contract import BODY_LIMIT, link, now, parse_json, precondition, representation, tag, validate
-from .openapi import DOCS_PAGE, DOCS_PATH, DOCUMENT_PATH
+from .openapi import DOCS_PATH, DOCUMENT_PATH
+from .swagger import DOCS_CSP, DOCS_PAGE
 from .storage import Problem
 
 
@@ -198,7 +199,7 @@ class App:
             if method != 'GET':
                 raise Problem(405, 'method_not_allowed', 'GET')
             if path == DOCS_PATH:
-                return 200, DOCS_PAGE, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
+                return 200, DOCS_PAGE, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': DOCS_CSP}
             return 200, self.openapi, {'Content-Type': 'application/json'}
         route, groups = match_route(path)
         if route is None:
