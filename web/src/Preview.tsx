@@ -2,6 +2,7 @@ import {Component, type ReactNode} from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
+import {rawHtmlAsText} from './rawHtml';
 import {Button} from './components/atoms/Button';
 
 // rehype-sanitize compares protocols case-sensitively, so an explicit HTTPS:// link would be dropped.
@@ -34,7 +35,7 @@ class Boundary extends Component<{children: ReactNode}, {failed: boolean}> {
 const FAULT_KEY = 'paperclip.test.previewFault';
 function Rendered({content}: {content: string}) {
   if (typeof localStorage !== 'undefined' && localStorage.getItem(FAULT_KEY) === 'throw') throw new Error('Simulated renderer failure');
-  return content ? <Markdown remarkPlugins={[remarkGfm]} rehypePlugins={[lowercaseAllowedSchemes, rehypeSanitize]}
+  return content ? <Markdown remarkPlugins={[remarkGfm, rawHtmlAsText]} rehypePlugins={[lowercaseAllowedSchemes, rehypeSanitize]}
     urlTransform={safeUrl} components={{
       img: ({alt}) => <span className="image-placeholder">[Image: {alt || 'no description'}]</span>,
       a: ({href, children}) => href ? <a href={href} target={href.startsWith('#') ? undefined : '_blank'} rel="noopener noreferrer" referrerPolicy="no-referrer">{children}</a> : <span>{children}</span>,
