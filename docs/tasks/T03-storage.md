@@ -1,6 +1,6 @@
 # T03 — Implement schema, ownership and explicit initialization
 
-- [ ] Planned; not started.
+- [~] Schema, ownership and initialization verified at d3b8fa8 (LOC-44). Checklist item 4 stays open because prerequisite T02 has an open criterion.
 
 ## Goal
 
@@ -46,9 +46,9 @@ Missing marker/database, read-only/wrong mount, failed migration and second owne
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. Command: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1). Named tests, all OK: `test_T03_fresh_init_creates_usable_store_and_restart_preserves_identity`, `test_T03_initialization_refuses_nonempty_directory_and_preserves_files`, `test_T03_missing_marker_or_database_fails_without_creating_replacement`, `test_startup_safety_and_schema`, `test_T03_second_owner_refused_and_first_remains_usable`, `test_T03_effective_pragmas_are_verified_on_each_connection`, `test_T03_failed_initialization_rolls_back_and_writes_no_marker`. Fixtures are disposable temp directories via the fixture guard. Result: PASS.
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Covered: second-owner refusal while the first owner stays usable; failed initialization rolls back with no marker; missing marker or database creates no replacement; incompatible schema is refused; effective pragmas checked on each connection. Caveat kept from the acceptance note: schema v1 has no migration path, so migration-failure coverage does not exist yet.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows H07, H08 and A09, and the ownership/migrations contract row, cite the d3b8fa8 runs.
+- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. **Open (LOC-44):** the contract review is done, but prerequisite T02 is not complete: its criterion 1 (fresh-checkout install) is open, so T02's exit criteria are not met. Owner: Backend & Technical Lead (see T02).
 
 [Back to roadmap](README.md)
