@@ -1,6 +1,6 @@
 # T05 — Implement canonical validation and Unicode rules
 
-- [~] Validation and Unicode rules verified at d3b8fa8 (LOC-44). Checklist item 4 stays open because prerequisite T02 has an open criterion.
+- [x] Validation and Unicode rules verified at d3b8fa8 (LOC-44). Checklist item 4 was open only because prerequisite T02 criterion 1 was open; that criterion is now proven in CI (LOC-98, run [53281627268](https://github.com/CristianScaueru/PaperClip/actions/runs/53281627268) at `e1ec5fb`).
 
 ## Goal
 
@@ -49,6 +49,6 @@ Combining characters and astral characters count as code points, not bytes or UT
 - [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. Command: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1). Named tests, all OK: `test_T05_content_exact_1MiB_accepted_and_one_byte_over_rejected_without_mutation`, `test_T05_multibyte_content_exact_and_one_over_1MiB_utf8`, `test_T05_transport_body_exactly_2MiB_accepted_and_one_over_413`, `test_validation_atomicity_and_transport`, `test_T05_blank_and_whitespace_titles_canonicalize_and_source_round_trips`, `test_T05_invalid_title_line_separators_rejected`, `test_T05_folder_name_casefold_conflict_and_literal_spaces_and_punctuation`. Result: PASS.
 - [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Covered: exact and one-over boundaries for 1 MiB content (ASCII and multibyte) and 2 MiB transport; no mutation on rejection; casefold conflicts; invalid line separators. Validation has no concurrency path of its own.
 - [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows A03, O02, O06 and the 200-code-point/1 MiB row cite the d3b8fa8 runs.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. **Open (LOC-44):** the contract review is done, but prerequisite T02 is not complete (its criterion 1 is open). Owner: Backend & Technical Lead (see T02).
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. **Checked (LOC-98):** the contract review was done under LOC-44. Prerequisite T02 is complete: its criterion 1 (fresh-checkout install) is checked with CI run [53281627268](https://github.com/CristianScaueru/PaperClip/actions/runs/53281627268) at `e1ec5fb`, job `API, acceptance and client tests`.
 
 [Back to roadmap](README.md)
