@@ -1,8 +1,8 @@
 # T20 — Automate checks and candidate release evidence
 
-- [ ] In progress. The CI workflows run on PR #6: run [53272233802](https://github.com/CristianScaueru/PaperClip/actions/runs/53272233802) on revision e1372a8 has four jobs, all green. The release-candidate publish path is deliberately not exercised.
+- [ ] In progress. The CI workflows run on PR #6: run [53272233802](https://github.com/CristianScaueru/PaperClip/actions/runs/53272233802) on revision e1372a8 has four jobs, all green; run [53276481523](https://github.com/CristianScaueru/PaperClip/actions/runs/53276481523) on revision 3d00ab0f has six jobs, all green, including the strict T17 job. The release-candidate publish path is deliberately not exercised.
 
-**Strict T17 job (pending LOC-20).** The strict `t17-strict-shutdown` job is not on this branch. It exists only on pull request #5 (`ci/acceptance-tests`), where it is allowed to fail. When the Lead's fix (`fix/t17-shutdown-drain`, LOC-20) lands, the strict test must return to a required job in the pull request that carries this T20 evidence, and this file must then name the gating job. Until then nothing in this branch is gated by it.
+**Strict T17 job (pending LOC-20).** The strict `t17-strict-shutdown` job is on this branch (`.github/workflows/ci.yml:51`), with `continue-on-error: true` at line 56, so it is allowed to fail and does not gate. When the Lead's fix (`fix/t17-shutdown-drain`, LOC-20) lands, the strict test must return to a required job in the pull request that carries this T20 evidence, and this file must then name the gating job. Until then nothing in this branch is gated by it.
 
 ## Goal
 
