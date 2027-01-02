@@ -4,7 +4,7 @@
 >
 > - the Waitress production path on a host process: uninitialized and re-initialized stores refused, readiness within 30 seconds, routes, a committed note, the ownership lock, `SIGTERM` exit `0` within 20 seconds, reuse after restart, and a missing database failing without being recreated (`tests/container/process_lifecycle.sh`);
 > - the stack template contract (`tests/deployment/check_stack.py`) and Markdown links (`tests/docs/check_links.py`);
-> - the container job: clean `docker build`, then the acceptance checks in `tests/container/image_checks.sh` on the built image. These cover the non-root identity, the writable named volume, health timings, the routes, `docker stop` exit `0`, and note survival across container replacement on the same volume.
+> - the container job: clean `docker build`, then the acceptance checks in `tests/container/image_checks.sh` on the built image. These cover the non-root identity, the writable named volume, health timings, the routes, `docker stop` exit `0`, note survival across three container replacements on the same volume (with a folder move and a deletion), the restart limit after a forced start failure, a read-only volume failing visibly, and `507` on a full small volume with recovery.
 >
 > No image digest is qualified yet, and the Portainer import itself has not been run. Do not treat these steps as a supported installation until the release checklist records the qualified digest and the Portainer CE version.
 
@@ -100,7 +100,7 @@ Unsupported or corrupt states fail visibly. The service never repairs or deletes
 1. Compare the address bar, character for character, with `PAPERCLIP_PUBLIC_ORIGIN` in the stack's `environment` section.
 2. Optional: in the browser developer tools, Network tab, the failed save shows status `403`.
 
-**Fix:** open the documented browser address (section 3), or set `PAPERCLIP_PUBLIC_ORIGIN` to the exact address you use and update the stack in Portainer (section 7 for LAN addresses). Redeploy the same stack and keep the same `paperclip-data` volume. Do not re-run `init`, and do not remove the volume to fix this. Only one origin is accepted at a time.
+**Fix:** open the documented browser address (section 3), or set `PAPERCLIP_PUBLIC_ORIGIN` to the exact address you use and update the stack in Portainer (section 7 for LAN addresses). Redeploy the same stack and keep the same `paperclip-data` volume. Do not re-run `init`, and do not remove the volume to fix this. `PAPERCLIP_PUBLIC_ORIGIN` names one origin. Any other origin that must save also needs to be listed in `PAPERCLIP_CORS_ALLOWED_ORIGINS` (comma-separated, exact origins); the API's `origin_not_allowed` message names both variables.
 
 ## 7. Exposing PaperClip beyond the host
 
@@ -115,7 +115,9 @@ Then open that same address from every browser, including one on the Docker host
 
 ### Running the API on a host process (no container)
 
-`python -m api serve` listens on `127.0.0.1` only, whatever port it uses. Another machine cannot reach it until you choose otherwise. To listen on all interfaces, pass `--host 0.0.0.0`. To listen on one private interface, pass that interface's address, for example `--host 192.168.1.20`. Either choice exposes the unauthenticated API on that network, so make it deliberately, and set `PAPERCLIP_PUBLIC_ORIGIN` to the address browsers will type, as above. The container image already passes `--host 0.0.0.0` so that the published port reaches the process; the stack's `127.0.0.1:8080:8080` binding is what keeps it off the LAN.
+`python -m api serve` listens on `127.0.0.1` only, whatever port it uses. Another machine cannot reach it until you choose otherwise. To listen on all interfaces, pass `--host 0.0.0.0`. To listen on one private interface, pass that interface's address, for example `--host 192.168.1.20`. Either choice exposes the unauthenticated API on that network, so make it deliberately, and set `PAPERCLIP_PUBLIC_ORIGIN` to the address browsers will type, as above.
+
+Without `PAPERCLIP_PUBLIC_ORIGIN` set, the bare command accepts saves only from `http://localhost:8080`. If you open PaperClip at any other address, such as `http://127.0.0.1:8080`, the app opens but saves fail with `403 origin_not_allowed` unless you set `PAPERCLIP_PUBLIC_ORIGIN` to that exact address. Extra origins go in `PAPERCLIP_CORS_ALLOWED_ORIGINS` as a comma-separated list of exact origins. The API's own error message names both variables. The container image already passes `--host 0.0.0.0` so that the published port reaches the process; the stack's `127.0.0.1:8080:8080` binding is what keeps it off the LAN.
 
 ## 8. Logs and the running version
 
@@ -140,7 +142,7 @@ Compare the result with the revision in the release summary. A full 40-character
 - Qualified image digest, recorded in the release summary. The release workflow publishes nothing unless `publish` is set to `true` on a manual run.
 - Container tests: run by CI on every pull request. The CI run must be green for the candidate revision.
 - Portainer CE recorded version and a successful one-action deployment. This step must be done by an operator in a real Portainer instance (section 3); it cannot run in CI.
-- Repository license. Until one is chosen, no public release is made.
+- Repository license: MIT, in `LICENSE` at the repository root. The licence is chosen and is not an open gate.
 - Measured capacity. The fixture in the decision record is not a supported capacity claim.
 
 See the [implementation roadmap](tasks/README.md) for the full list of tasks and their status.

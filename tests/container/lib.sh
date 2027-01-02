@@ -69,6 +69,69 @@ note_field() {
   python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "/tmp/pc-note.$$" "$field"
 }
 
+# create_folder BASE_URL NAME -> prints "id" on stdout; fails on non-201
+create_folder() {
+  local base=$1 name=$2 key body code
+  key=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+  body=$(python3 -c 'import json,sys; print(json.dumps({"name": sys.argv[1]}))' "$name")
+  code=$(curl -s -o /tmp/pc-folder.$$ -w '%{http_code}' \
+    -H 'Accept: application/json' -H 'Content-Type: application/json' \
+    -H "Idempotency-Key: $key" -X POST --data "$body" "$base/api/v1/folders") || code=000
+  if [ "$code" != 201 ]; then
+    cat /tmp/pc-folder.$$ >&2 || true
+    fail "create folder: expected HTTP 201, got $code"
+  fi
+  python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["id"])' "/tmp/pc-folder.$$"
+}
+
+# resource_etag BASE_URL PATH -> prints the current strong ETag of a resource (for If-Match)
+resource_etag() {
+  local etag
+  etag=$(curl -s -o /dev/null -D - -H 'Accept: application/json' "$1$2" | tr -d '\r' | sed -n 's/^[Ee][Tt]ag: //p' | head -n 1)
+  [ -n "$etag" ] || fail "no ETag returned for $2"
+  printf '%s\n' "$etag"
+}
+
+# move_note BASE_URL NOTE_ID FOLDER_ID: PUT /folder with a fresh If-Match; expects HTTP 200
+move_note() {
+  local base=$1 id=$2 folder=$3 etag code
+  etag=$(resource_etag "$base" "/api/v1/notes/$id")
+  code=$(curl -s -o /tmp/pc-move.$$ -w '%{http_code}' \
+    -H 'Accept: application/json' -H 'Content-Type: application/json' -H "If-Match: $etag" \
+    -X PUT --data "{\"folderId\": \"$folder\"}" "$base/api/v1/notes/$id/folder") || code=000
+  if [ "$code" != 200 ]; then
+    cat /tmp/pc-move.$$ >&2 || true
+    fail "move note $id: expected HTTP 200, got $code"
+  fi
+}
+
+# delete_note BASE_URL NOTE_ID: DELETE with a fresh If-Match; expects HTTP 204
+delete_note() {
+  local base=$1 id=$2 etag code
+  etag=$(resource_etag "$base" "/api/v1/notes/$id")
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H "If-Match: $etag" -X DELETE "$base/api/v1/notes/$id") || code=000
+  [ "$code" = 204 ] || fail "delete note $id: expected HTTP 204, got $code"
+}
+
+# http_code URL -> prints the HTTP status of a GET (000 when unreachable)
+http_code() {
+  local code
+  code=$(curl -s -o /dev/null -w '%{http_code}' -H 'Accept: application/json' "$1") || code=000
+  printf '%s\n' "$code"
+}
+
+# post_note_file BASE_URL BODY_FILE -> prints the HTTP status; body is read from a file
+# (large bodies exceed the per-argument limit of exec). The response is left in /tmp/pc-large.$$
+post_note_file() {
+  local base=$1 file=$2 key code
+  key=$(python3 -c 'import secrets; print(secrets.token_hex(16))')
+  code=$(curl -s -o /tmp/pc-large.$$ -w '%{http_code}' \
+    -H 'Accept: application/json' -H 'Content-Type: application/json' \
+    -H "Idempotency-Key: $key" -X POST --data-binary "@$file" "$base/api/v1/notes") || code=000
+  printf '%s\n' "$code"
+}
+
 pc_cleanup_tmp() {
-  rm -f /tmp/pc-body.$$ /tmp/pc-head.$$ /tmp/pc-create.$$ /tmp/pc-note.$$
+  rm -f /tmp/pc-body.$$ /tmp/pc-head.$$ /tmp/pc-create.$$ /tmp/pc-note.$$ \
+    /tmp/pc-folder.$$ /tmp/pc-move.$$ /tmp/pc-large.$$
 }
