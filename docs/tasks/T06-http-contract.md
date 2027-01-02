@@ -1,6 +1,6 @@
 # T06 — Implement discovery, representations and HTTP errors
 
-- [ ] Planned; not started.
+- [x] Discovery, representations and HTTP errors verified at d3b8fa8 (LOC-44).
 
 ## Goal
 
@@ -48,9 +48,9 @@ QA (LOC-19, branch head 3a7eeb6): criteria 1 to 3 are ticked on named tests that
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. Command: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1). Named tests, all OK: discovery `test_T06_discovery_links_all_resolve_under_public_origin`, `test_T06_full_and_summary_representations_contain_only_specified_fields`; CORS `test_T06_allowed_origin_write_exposes_etag_and_location`, `test_T06_null_and_disallowed_origins_refused_for_every_mutation_and_change_nothing`, `test_cors_denies_actual_mutation`; errors `test_T06_every_error_path_uses_problem_json_not_html`, `test_T06_unhandled_failure_is_safe_500_problem_without_exception_text` (also run alone: OK). Result: PASS for all 14 listed codes, each with a named test in the acceptance note.
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Covered: every listed error path; disallowed and null origin refusal before mutation; unhandled failure returns a safe body; 413 at the 2 MiB boundary; 503 and 507 through the T04 tests.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows A01, A03 and A08, and the 200-code-point/1 MiB row, cite the d3b8fa8 runs.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Prerequisites T04 and T05 acceptance criteria are met. Error codes and CORS headers were checked against the cited tests at d3b8fa8.
 
 [Back to roadmap](README.md)

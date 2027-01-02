@@ -1,6 +1,6 @@
 # T01 — Resolve architecture and release decision gates
 
-- [ ] Planned; not started.
+- [~] Decisions recorded and re-checked at d3b8fa8 (LOC-44). Completion checklist item 2 remains open.
 
 ## Goal
 
@@ -48,9 +48,9 @@ QA (LOC-19, branch head 3a7eeb6): criteria 1 to 3 are ticked on file evidence (`
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision: d3b8fa8. Procedure: file review with `sed -n '7,31p' docs/decisions/0001-implementation.md`, `sed -n '20,25p' docs/decisions/0001-implementation.md` and `sed -n '32p' docs/decisions/0002-scope-review.md`. Expected: a recorded selection or owner for each gate, and separate web/API topology. Observed: API, web, SQLite, init, registry, license owner and capacity entries at 0001:7-31; topology at 0001:20-25; real-time row at 0002:32. No runtime check applies to decision records. Result: PASS on file evidence. Runtime pins, registry, license and measured capacity remain pending under T20/T21, as the file states.
+- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. **Open (LOC-44):** T01 records decisions and changes no executable behaviour, so there is no failure or concurrency path to cover. Owner: Backend & Technical Lead, to decide what a decision-record check should assert.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Only the decisions row in `traceability.md` cites T01; it now cites the d3b8fa8 lines above. All Markdown links in the task files and traceability resolve at d3b8fa8 (304 checked, 0 broken).
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. T01 has no prerequisites. Unresolved gates (runtime pins, registry, license, measured capacity) are recorded in the file and owned by T20/T21.
 
 [Back to roadmap](README.md)

@@ -1,6 +1,6 @@
 # T10 — Implement folders, moves and literal global search
 
-- [ ] Planned; not started.
+- [~] Folders, moves and search verified at d3b8fa8 (LOC-44). Checklist item 2 stays open.
 
 ## Goal
 
@@ -47,9 +47,9 @@ Renames/moves can cause repeats/omissions across mutable pages; clients deduplic
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. API side: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1), with `test_T10_link_following_flow_create_find_move_remove`, `test_T10_stale_moves_and_edits_rejected_and_missing_target_changes_nothing`, `test_T10_folder_key_replay_survives_restart_and_is_scoped_separately_from_notes` and `test_T10_search_blank_duplicate_internal_spaces_and_cursor_context` all OK. Web side: CI run 53270306062 (`ci`, head `d3b8fa831e0989b51de70aa90c3e75314bdbf600`), job `Web build and browser tests` (job 164969146557), conclusion success, including the step `Run npx playwright test`; the cited test is `web/tests/app.spec.ts:110`. Individual test status is not read from the job log. Result: PASS.
+- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. **Open (LOC-44):** step 2 requires create and move to race folder deletion transactionally, and no test covers that. The nonempty-folder race is covered only sequentially, as the acceptance note says. Owner: Backend & Technical Lead.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Row A11 and the folder keyed-replay contract row cite the d3b8fa8 runs; the nonempty-race row stays [~].
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Prerequisite T09 acceptance criteria are met.
 
 [Back to roadmap](README.md)
