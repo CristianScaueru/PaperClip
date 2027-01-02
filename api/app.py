@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 import uuid
 from http import HTTPStatus
 from .contract import BODY_LIMIT, link, now, parse_json, precondition, representation, tag, validate
+from .openapi import DOCS_PAGE, DOCS_PATH, DOCUMENT_PATH
 from .storage import Problem
 
 
@@ -21,6 +22,10 @@ def origin(value):
             or parsed.password or parsed.path or parsed.query or parsed.fragment or '*' in value):
         raise ValueError('Configure exact HTTP(S) origins without paths or wildcards.')
     return value
+
+
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; "
+       "base-uri 'none'; frame-ancestors 'none'")
 
 
 class Route:
@@ -62,6 +67,7 @@ def match_route(path):
 class App:
     def __init__(self, store, assets, public_origin='http://localhost:8080', cors=()):
         self.store, self.assets = store, Path(assets).resolve()
+        self.openapi = (Path(__file__).resolve().parent / 'openapi.json').read_bytes()
         self.origins = {origin(public_origin), *(origin(v) for v in cors)}
         self.stopping = threading.Event()
         self._idle = threading.Condition()
@@ -124,7 +130,7 @@ class App:
                     headers.update({'Access-Control-Allow-Origin': supplied_origin,
                                     'Access-Control-Expose-Headers': 'ETag, Location, Retry-After'})
                 accept = env.get('HTTP_ACCEPT', '*/*')
-                if not any(t.split(';')[0].strip() in ('*/*', 'application/*', 'application/json')
+                if env['PATH_INFO'] != DOCS_PATH and not any(t.split(';')[0].strip() in ('*/*', 'application/*', 'application/json')
                            and not re.search(r';\s*q=0(?:\.0*)?(?:;|$)', t) for t in accept.split(',')):
                     raise Problem(406, 'not_acceptable', 'Request application/json.')
             status, doc, extra = self.dispatch(env)
@@ -176,6 +182,9 @@ class App:
         if not path.startswith('/api'):
             if method not in ('GET', 'HEAD'):
                 raise Problem(405, 'method_not_allowed', 'GET, HEAD')
+            view = re.fullmatch(r'/notes/([a-zA-Z0-9_-]+)/view(/plain)?', path)
+            if view:
+                return self.note_view(view.group(1), bool(view.group(2)))
             file = (self.assets / path.lstrip('/')).resolve()
             if not file.is_relative_to(self.assets):
                 raise Problem(404, 'not_found', 'Not found.')
@@ -184,7 +193,13 @@ class App:
                     raise Problem(404, 'not_found', 'Not found.')
                 file = self.assets / 'index.html'
             return 200, file.read_bytes(), {'Content-Type': mimetypes.guess_type(file)[0] or 'application/octet-stream',
-                'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}
+                'Content-Security-Policy': CSP}
+        if path in (DOCUMENT_PATH, DOCS_PATH):
+            if method != 'GET':
+                raise Problem(405, 'method_not_allowed', 'GET')
+            if path == DOCS_PATH:
+                return 200, DOCS_PAGE, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
+            return 200, self.openapi, {'Content-Type': 'application/json'}
         route, groups = match_route(path)
         if route is None:
             raise Problem(404, 'not_found', 'Resource not found.')
@@ -215,7 +230,8 @@ class App:
             return 200, {'apiVersion': '1', 'links': [link('self', '/api/'),
                 link('notes', '/api/v1/notes'), link('create-note', '/api/v1/notes', 'POST'),
                 link('folders', '/api/v1/folders'), link('create-folder', '/api/v1/folders', 'POST'),
-                link('search', '/api/v1/search'), link('unfiled', '/api/v1/search?scope=unfiled')]}, {}
+                link('search', '/api/v1/search'), link('unfiled', '/api/v1/search?scope=unfiled'),
+                link('service-desc', DOCUMENT_PATH), link('service-doc', DOCS_PATH)]}, {}
         if method == 'GET':
             if is_list:
                 return self.store.read(lambda conn: self.listing(conn, path, query, kind, resource_id, search))
@@ -242,6 +258,26 @@ class App:
             canonical = None
         return self.store.write(lambda conn: self.mutate(conn, method, kind, resource_id, sub,
                                                           data, canonical, env))
+
+    def note_view(self, note_id, plain):
+        """`/notes/{id}/view` serves the web app shell; `/plain` serves the saved Markdown source as text.
+
+        Both read storage directly and are not sharing features: they return whatever the API returns.
+        An unknown or deleted note gets 404 (plain: the usual problem document; view: the app shell, which
+        shows its own "Note not found" message). Only GET and HEAD reach here; `_handle` strips the body for HEAD.
+        """
+        if plain:
+            row = self.store.read(lambda conn: self.get(conn, 'notes', note_id))
+            return 200, row['content'].encode('utf-8'), {'Content-Type': 'text/plain; charset=utf-8',
+                                                          'Content-Security-Policy': CSP}
+        shell = (self.assets / 'index.html').read_bytes()
+        try:
+            self.store.read(lambda conn: self.get(conn, 'notes', note_id))
+        except Problem as exc:
+            if exc.code != 'not_found':
+                raise
+            return 404, shell, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
+        return 200, shell, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
 
     @staticmethod
     def get(conn, kind, resource_id):
