@@ -193,12 +193,9 @@ for (const keyboard of [{name: 'Linux key mapping (Ctrl)', mac: false}, {name: '
       }
     });
 
-    // Known defect (adverse verdict on criterion 3, owner slice 7B): the criterion requires undo to restore the
-    // earlier selection and redo to reapply the action, selection included. Chromium restores the caret at the
-    // edit point (undo) or at the end of the reapplied text (redo), so several actions fail. test.fail keeps the
-    // check visible and the run green while the defect stands; it turns red when the defect is fixed, and then
-    // this marker must be removed and the check made a normal test.
-    test.fail('criterion 3 (known defect): undo and redo restore the selection of every action', async ({page}) => {
+    // Criterion 3, selection: undo puts back the selection from before the action and redo the one after it.
+    // LOC-93 found Chromium leaves the caret at the edit point instead; fixed in LOC-142 (applyToTextarea.ts).
+    test('criterion 3: undo and redo restore the selection of every action', async ({page}) => {
       const mismatches: string[] = [];
       for (const c of cases) {
         await newDraft(page, c.before);
