@@ -27,8 +27,9 @@ test('/api/docs lists every operation with only same-origin requests, Try it out
   // Open every operation, so the parameters, responses and examples render under the header too.
   const summaries = await page.locator('.opblock-summary-control').count();
   for (let i = 0; i < summaries; i++) await page.locator('.opblock-summary-control').nth(i).click();
-  await expect(page.locator('.opblock.is-open')).toHaveCount(operations);
-  await expect(page.locator('.try-out__btn')).toHaveCount(operations);
+  // Rendering every opened operation can take longer than 5 s on a busy CI runner (LOC-144).
+  await expect(page.locator('.opblock.is-open')).toHaveCount(operations, {timeout: 30_000});
+  await expect(page.locator('.try-out__btn')).toHaveCount(operations, {timeout: 30_000});
   expect(foreign).toEqual([]);
   expect(problems).toEqual([]);
 
