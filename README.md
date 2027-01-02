@@ -11,6 +11,7 @@ Start with the [product definition and nine main flows](docs/README.md). Detaile
 - [Integrations through the REST API](docs/integrations.md)
 - [Self-hosting and SQLite persistence](docs/self-hosting.md)
 - [Operator deployment guide (not yet qualified)](docs/deployment.md)
+- [Observability for operators (telemetry switches, privacy rule, local stack)](docs/observability.md)
 
 ## First-version scope
 

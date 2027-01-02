@@ -1,6 +1,7 @@
 import {createRoot} from 'react-dom/client';
 import {App} from './App';
 import {NoteView} from './NoteView';
+import './tokens.css';
 import './style.css';
 import './view.css';
 

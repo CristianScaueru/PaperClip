@@ -23,6 +23,10 @@ def origin(value):
     return value
 
 
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; "
+       "base-uri 'none'; frame-ancestors 'none'")
+
+
 class Route:
     """One row of the route table. `template` is the public path shape, where `{id}` is a resource id."""
     __slots__ = ('template', 'pattern', 'methods', 'handler', 'kind', 'sub')
