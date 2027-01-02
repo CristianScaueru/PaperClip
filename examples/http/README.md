@@ -22,8 +22,13 @@ any order.
 | `04-search-and-paging.http` | Search, unfiled notes, `limit`, and following a `next` link | Yes |
 | `05-errors.http` | The error statuses that a running instance returns | Yes |
 
-Each request has an `Expect` comment above it. It gives the status the request must return,
+Each request has an `Expect` comment above it. It gives the status it must return,
 and for errors the problem `code` too.
+
+Each request also has an `# Operation:` line naming the operation it exercises, by the
+`operationId` in `api/openapi.json`. `none` marks a probe of a path or method that the document
+does not list; only `404` or `405` expectations may use it. `tests/test_openapi.py` checks these
+names, so a new operation needs at least one request here.
 
 ## Base URL
 
