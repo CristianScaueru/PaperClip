@@ -20,6 +20,12 @@ VOL="$RUN-data"
 RESTART_NAME="$RUN-restart"
 SMALL_NAME="$RUN-small"
 SMALL_DIR=""
+# EVIDENCE_DIR, when set by the caller (CI), keeps the concurrency state file for the CI build
+# evidence (tests/container/evidence.py). Otherwise a scratch directory is removed on exit.
+EVIDENCE_DIR_GIVEN=${EVIDENCE_DIR:-}
+EVIDENCE=${EVIDENCE_DIR:-$RUN-evidence}
+CONC_STATE="$EVIDENCE/concurrency.json"
+mkdir -p "$EVIDENCE"
 # shellcheck source=lib.sh
 . "$HERE/lib.sh"
 
@@ -31,6 +37,7 @@ cleanup() {
     rmdir "$SMALL_DIR" > /dev/null 2>&1 || true
   fi
   rm -f "$RUN-empty.log" "$RUN-ro.log" "$RUN-init.log" "$RUN-small-init.log" "$RUN-large.json"
+  if [ -z "$EVIDENCE_DIR_GIVEN" ]; then rm -rf "$EVIDENCE"; fi
   pc_cleanup_tmp
 }
 trap cleanup EXIT
@@ -196,6 +203,28 @@ elapsed=$(wait_ready "$BASE" 30) || fail "not ready after the read-only attempt"
 pass "normal start after the read-only attempt is ready after ${elapsed}s and the note is intact"
 stop_app
 pass "stop after recovery exits 0 in ${STOP_SECONDS}s"
+
+# --- concurrent writes to the running image, then a restart (T18, T19, T20; LOC-105) -------
+# Creates (distinct keys, and reused keys sent twice at once), stale-ETag edits of one note, and
+# a folder move racing a folder delete are sent at the same time. The recorded responses must meet
+# the invariants in concurrency_checks.py. After a restart on the same volume, every acknowledged
+# write must still be there. The negative control for those invariants is its --self-test mode.
+docker rm "$NAME" > /dev/null
+start_app
+elapsed=$(wait_ready "$BASE" 30) || { docker logs "$NAME" >&2 || true; fail "not ready before concurrent writes"; }
+python3 -I "$HERE/concurrency_checks.py" write --base "$BASE" --state "$CONC_STATE" \
+  || fail "concurrent writes broke an invariant before the restart"
+pass "concurrent writes before restart meet the invariants (ready after ${elapsed}s)"
+stop_app
+pass "stop after concurrent writes exits 0 in ${STOP_SECONDS}s"
+docker start "$NAME" > /dev/null
+elapsed=$(wait_ready "$BASE" 30) || { docker logs "$NAME" >&2 || true; fail "not ready after the restart"; }
+python3 -I "$HERE/concurrency_checks.py" verify --base "$BASE" --state "$CONC_STATE" \
+  || fail "storage or an invariant broke after the restart"
+check_volume_mount
+pass "storage intact after restart: every acknowledged write and folder outcome verified (ready after ${elapsed}s)"
+stop_app
+pass "stop after the restart exits 0 in ${STOP_SECONDS}s"
 
 # --- small volume: full gives 507, reads still work, and recovery needs no restart --------
 # A 1 MiB tmpfs bind mount stands in for a small volume. It is not a named volume, so this
