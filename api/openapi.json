@@ -778,7 +778,7 @@
           "Documentation"
         ],
         "summary": "Documentation page",
-        "description": "The `service-doc` link from the entry document. In this version it is a static page that links to `/api/openapi.json`. Swagger UI replaces the page in a later release.",
+        "description": "The `service-doc` link from the entry document. It is a read-only Swagger UI page that renders `/api/openapi.json`; \"Try it out\" is off. It is the only response with a relaxed Content-Security-Policy; see docs/api/README.md.",
         "responses": {
           "200": {
             "$ref": "#/components/responses/DocsPageOk"
@@ -958,7 +958,7 @@
         "description": "Exactly one strong ETag, copied from the last read or write of this resource. Missing returns 428; a stale value returns 412.",
         "schema": {
           "type": "string",
-          "pattern": "^\"[^\"\\s,]+\"$"
+          "pattern": "^\\\"[^\\\"\\\\s,]+\\\"$"
         }
       },
       "IdempotencyKey": {
