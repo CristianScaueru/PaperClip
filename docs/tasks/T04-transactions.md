@@ -1,6 +1,6 @@
 # T04 — Implement durable mutation and bounded failure handling
 
-- [ ] Planned; not started.
+- [~] Transactions and bounded failure handling verified at d3b8fa8 (LOC-44). Checklist item 2 stays open.
 
 ## Goal
 
@@ -45,9 +45,9 @@ Rollback failure and ambiguous commit are not evidence of absence. Preserve file
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. Command: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1). Named tests, all OK: `test_T04_injected_commit_failure_never_returns_success_and_keeps_previous_state`; `test_T04_lock_beyond_5s_bounded_503_at_most_three_attempts_then_recovers` (a held `BEGIN IMMEDIATE`, then a POST create that returns a bounded 503 after at most three connects); `test_T04_full_disk_returns_507_within_deadline_and_recovers`; `test_T04_forced_kill_mid_mutation_leaves_whole_records_and_intact_acknowledged_notes` (one SIGKILL). Result: PASS. The 20-kill run is T21 (H04) and is not claimed here.
+- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. **Open (LOC-44):** the edge cases `ambiguous commit` and `rollback failure` have no named test. `test_T04_injected_commit_failure_...` injects a COMMIT failure only; nothing checks that an ambiguous commit is never retried or that a rollback failure marks storage unhealthy. Owner: Backend & Technical Lead.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows A09, H04, H05 and H06 cite the d3b8fa8 runs.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Prerequisite T03 acceptance criteria are met (its three boxes are ticked). Unresolved items are recorded above.
 
 [Back to roadmap](README.md)
