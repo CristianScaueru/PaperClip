@@ -124,3 +124,42 @@ jobs:
       - name: Show server log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/server.log" || true
+
+  compose:
+    name: Local Docker Compose stack (config, persistence, API and browser tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose file is valid
+        run: docker compose config --quiet
+      - name: Start from an empty volume and wait for healthy
+        run: docker compose up -d --build --wait app
+      - name: Initialized volume is reported, then the app answers
+        run: |
+          docker compose logs init
+          curl -fsS http://127.0.0.1:8080/health/ready
+      - name: Write a note through the API
+        run: |
+          id=$(curl -fsS -X POST http://127.0.0.1:8080/api/v1/notes \
+            -H 'Origin: http://localhost:8080' -H 'Content-Type: application/json' \
+            -H 'Accept: application/json' -H "Idempotency-Key: ci$(date +%s%N)" \
+            -d '{"title":"compose persistence check","content":"kept across restarts","folderId":null}' \
+            | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+          echo "$id" > "$RUNNER_TEMP/note-id"
+      - name: Note survives down and a second up (init skipped on the initialized volume)
+        run: |
+          docker compose down
+          docker compose up -d --wait app
+          grep -q "already initialized; skipping init" <<< "$(docker compose logs --no-color init)"
+          id=$(cat "$RUNNER_TEMP/note-id")
+          curl -fsS http://127.0.0.1:8080/api/v1/notes/"$id" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert d["title"]=="compose persistence check", d; print("note kept:", d["title"])'
+      - name: Python API tests (profile api-tests)
+        run: docker compose --profile api-tests run --rm api-tests
+      - name: Browser tests in Chromium (profile e2e)
+        run: docker compose --profile e2e run --rm e2e
+      - name: Show service logs on failure
+        if: failure()
+        run: docker compose logs --no-color || true
+      - name: Remove the stack and its CI volume
+        if: always()
+        run: docker compose down -v

@@ -8,6 +8,8 @@
 >
 > No image digest is qualified yet, and the Portainer import itself has not been run. Do not treat these steps as a supported installation until the release checklist records the qualified digest and the Portainer CE version.
 
+To run PaperClip on your own computer or to run its tests, use the local stack in [`compose.yaml`](../compose.yaml) instead of this guide; its commands are in the [README](../README.md#run-locally-with-docker-compose). It builds the image from the local Dockerfile and keeps data in its own volume, `paperclip-local_notes-data`, which is never `paperclip-data`.
+
 This guide covers one PaperClip instance on one Linux amd64 host, with one retained data volume. See [self-hosting](self-hosting.md) for the product boundary and the scope limits.
 
 ## What you are running
