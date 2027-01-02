@@ -52,10 +52,13 @@ def break_cycle(copy):
     # the only reported problem is the cycle itself.
     replace_once(copy / 'docs/tasks/T02-tooling.md', '[T01](T01-decisions.md).', '[T01](T01-decisions.md), [T21](T21-release-verification.md).')
     text = (copy / 'docs/tasks/README.md').read_text(encoding='utf-8')
-    old = '| [ ] | [T02 — Establish module boundaries and reproducible tooling](T02-tooling.md) | [T01](T01-decisions.md) |'
-    new = '| [ ] | [T02 — Establish module boundaries and reproducible tooling](T02-tooling.md) | [T01](T01-decisions.md), [T21](T21-release-verification.md) |'
-    if text.count(old) != 1:
+    # The T02 row is matched whatever its tick box says: the tick follows T02's own status.
+    label = '[T02 — Establish module boundaries and reproducible tooling](T02-tooling.md) | [T01](T01-decisions.md) |'
+    found = [mark for mark in ('[ ]', '[x]') if text.count(f'| {mark} | {label}') == 1]
+    if len(found) != 1:
         raise SystemExit('control setup: README row for T02 not found')
+    old = f'| {found[0]} | {label}'
+    new = old.replace('[T01](T01-decisions.md) |', '[T01](T01-decisions.md), [T21](T21-release-verification.md) |')
     (copy / 'docs/tasks/README.md').write_text(text.replace(old, new), encoding='utf-8')
 
 

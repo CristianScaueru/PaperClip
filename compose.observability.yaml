@@ -1,0 +1,13 @@
+# Overlay for the "observability" profile in compose.yaml. It only adds the standard
+# OpenTelemetry environment variables to the app, so it must be used together with the profile:
+#
+#   docker compose -f compose.yaml -f compose.observability.yaml --profile observability up --build --wait app
+#
+# Plain `docker compose up` does not read this file, so the default app is unchanged.
+# The app has no telemetry code yet; these variables take effect when LOC-80 (API spans) lands.
+# Exporter failures must not affect the app (acceptance criterion 2 of feature 4).
+services:
+  app:
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
+      OTEL_SERVICE_NAME: paperclip
