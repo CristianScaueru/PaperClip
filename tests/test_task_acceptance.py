@@ -185,6 +185,57 @@ class ProxyConn:
         self._c.close()
 
 
+class BusyAtCommit(sqlite3.OperationalError):
+    """An OperationalError that reports SQLITE_BUSY, as a real COMMIT under contention can."""
+    sqlite_errorcode = sqlite3.SQLITE_BUSY
+
+
+class CommitLandsThenFails(ProxyConn):
+    """COMMIT reaches the database, then the caller sees a busy error: an ambiguous outcome."""
+    def __init__(self, conn, log):
+        super().__init__(conn, fail_on=None)
+        self._log = log
+
+    def execute(self, sql, *args):
+        if sql.strip().upper() == 'COMMIT':
+            self._log.append('COMMIT')
+            self._c.execute(sql, *args)
+            raise BusyAtCommit('database is locked')
+        return self._c.execute(sql, *args)
+
+
+class RollbackFails(ProxyConn):
+    """A mid-transaction disk-full error, followed by a ROLLBACK that also fails."""
+    def __init__(self, conn, log):
+        super().__init__(conn, fail_on=None)
+        self._log = log
+
+    def execute(self, sql, *args):
+        if sql.strip().upper().startswith('INSERT INTO REPLAYS'):
+            class DiskFull(sqlite3.OperationalError):
+                sqlite_errorcode = sqlite3.SQLITE_FULL
+            raise DiskFull('database or disk is full')
+        if sql.strip().upper() == 'ROLLBACK':
+            self._log.append('ROLLBACK')
+            raise sqlite3.OperationalError('cannot rollback: injected')
+        return self._c.execute(sql, *args)
+
+
+class CommitDiskFull(ProxyConn):
+    """The disk fills during COMMIT itself: SQLite reports SQLITE_FULL and the commit is refused."""
+    def __init__(self, conn, log):
+        super().__init__(conn, fail_on=None)
+        self._log = log
+
+    def execute(self, sql, *args):
+        if sql.strip().upper() == 'COMMIT':
+            self._log.append('COMMIT')
+            class DiskFull(sqlite3.OperationalError):
+                sqlite_errorcode = sqlite3.SQLITE_FULL
+            raise DiskFull('database or disk is full')
+        return self._c.execute(sql, *args)
+
+
 class T04Transactions(Harness):
     def test_T04_injected_commit_failure_never_returns_success_and_keeps_previous_state(self):
         _, note, headers = self.create('Before', 'old body')
@@ -252,6 +303,51 @@ class T04Transactions(Harness):
         self.assertEqual(self.count_notes(), 0)
         self.app.probe_once()  # space restored; next readiness probe succeeds
         self.assertEqual(self.create('after recovery')[0], 201)
+
+
+    def test_T04_ambiguous_commit_reports_unknown_never_retries_and_marks_unhealthy(self):
+        real_connect = self.store.connect
+        commits = []
+        with patch.object(self.store, 'connect',
+                          side_effect=lambda *a, **k: CommitLandsThenFails(real_connect(*a, **k), commits)):
+            status, body, headers = self.create('Ambiguous', 'body')
+        self.assertEqual(commits, ['COMMIT'])  # one commit attempt: never silently retried
+        self.assertEqual((status, body['code']), (503, 'storage_unavailable'))
+        self.assertIn('outcome unknown', body['detail'].lower())
+        self.assertNotIn('Retry-After', headers)  # a busy code here would invite a blind retry
+        self.assertFalse(self.app.ready())  # storage is marked unhealthy
+        # The commit did land: the client must reconcile, and the store holds exactly that row.
+        self.assertEqual(self.count_notes(), 1)
+        self.app.probe_once()
+        self.assertTrue(self.app.ready())
+
+    def test_T04_rollback_failure_marks_storage_unhealthy_and_leaves_no_partial_note(self):
+        real_connect = self.store.connect
+        rollbacks = []
+        with patch.object(self.store, 'connect',
+                          side_effect=lambda *a, **k: RollbackFails(real_connect(*a, **k), rollbacks)):
+            status, body, _ = self.create('Partial', 'body')
+        self.assertEqual(rollbacks, ['ROLLBACK'])
+        self.assertEqual((status, body['code']), (503, 'storage_unavailable'))  # not 507: outcome is unproven
+        self.assertFalse(self.app.ready())
+        self.assertEqual(self.count_notes(), 0)  # the uncommitted insert is gone with the connection
+        self.app.probe_once()
+        self.assertEqual(self.create('after rollback failure')[0], 201)
+
+    def test_T04_disk_full_at_commit_returns_507_not_unknown_outcome(self):
+        # Regression for LOC-114 G2: the ambiguous-commit branch must not swallow SQLITE_FULL.
+        real_connect = self.store.connect
+        commits = []
+        with patch.object(self.store, 'connect',
+                          side_effect=lambda *a, **k: CommitDiskFull(real_connect(*a, **k), commits)):
+            status, body, headers = self.create('Full at commit', 'body')
+        self.assertEqual(commits, ['COMMIT'])  # one attempt; no retry
+        self.assertEqual((status, body['code']), (507, 'storage_full'))
+        self.assertNotIn('outcome unknown', body['detail'].lower())
+        self.assertNotIn('Retry-After', headers)
+        self.assertEqual(self.count_notes(), 0)  # refused commit: nothing persisted, nothing acknowledged
+        self.app.probe_once()
+        self.assertEqual(self.create('after disk full at commit')[0], 201)
 
 
 # --------------------------------------------------------------------------
@@ -505,6 +601,37 @@ class T07Pagination(Harness):
         page2 = self.request(next_url)[1]
         self.assertEqual([i['id'] for i in page2['items']], notes[2:4])
 
+    def test_T07_traversal_with_creates_and_edits_between_pages_is_non_snapshot_and_duplicate_free(self):
+        originals = [self.create(title=f'orig{i}', content='v0')[1]['id'] for i in range(23)]
+        edited_titles = {}  # unvisited originals edited between page requests -> expected new title
+        url, visited, pages = '/api/v1/notes?limit=5', [], 0
+        while url:
+            status, page, _ = self.request(url)
+            self.assertEqual(status, 200)
+            pages += 1
+            self.assertLess(pages, 20, 'traversal did not terminate')
+            ids = [i['id'] for i in page['items']]
+            self.assertEqual(len(ids), len(set(ids)), 'duplicate id within one page')
+            for item in page['items']:
+                if item['id'] in edited_titles:
+                    self.assertEqual(item['title'], edited_titles[item['id']])  # edits show in summaries
+            visited += ids
+            nxt = [l['href'] for l in page['links'] if l['rel'] == 'next']
+            url = nxt[0] if nxt else None
+            if url and pages <= 3:  # between page requests: one create, one edit of an unvisited note
+                self.app.probe_once()  # readiness lapses 10 s after a probe; this harness runs no probe loop
+                self.assertEqual(self.create(title=f'late{pages}', content='new')[0], 201)
+                target = originals[-pages]
+                new_title = f'edited{pages}'
+                current = self.request(f'/api/v1/notes/{target}')
+                self.assertEqual(self.request(f'/api/v1/notes/{target}', 'PUT',
+                                              {'title': new_title, 'content': 'v1'},
+                                              {'HTTP_IF_MATCH': current[2]['ETag']})[0], 200)
+                edited_titles[target] = new_title
+        self.assertEqual(len(visited), len(set(visited)), 'an id was returned twice across pages')
+        self.assertTrue(set(originals) <= set(visited), 'an unchanged note was skipped')
+        self.assertEqual(len(edited_titles), 3)
+
     def test_T07_invalid_limits_cursors_and_query_params_return_400(self):
         for url in ('/api/v1/notes?limit=0', '/api/v1/notes?limit=101', '/api/v1/notes?limit=-1',
                     '/api/v1/notes?limit=abc', '/api/v1/notes?limit=',
@@ -719,6 +846,86 @@ class T10FoldersSearch(Harness):
         nxt = next(l['href'] for l in page['links'] if l['rel'] == 'next')
         self.assertEqual(self.request(nxt.replace('q=launch', 'q=other'))[0], 400)
         self.assertEqual(self.request(nxt.replace('q=launch', 'q=launch&scope=unfiled'))[0], 400)
+
+
+    def _race(self, *calls):
+        """Run each zero-argument call in its own thread, released together by a barrier."""
+        barrier = threading.Barrier(len(calls))
+
+        def run(call):
+            barrier.wait(timeout=5)
+            return call()
+        with concurrent.futures.ThreadPoolExecutor(max_workers=len(calls)) as pool:
+            return [f.result(timeout=30) for f in [pool.submit(run, c) for c in calls]]
+
+    @staticmethod
+    def _busy_codes(*results):
+        # A 204 body is bytes, not a problem document; only 503 results carry a code to check.
+        return {r[1]['code'] for r in results if r[0] == 503}
+
+    def _assert_store_consistent(self):
+        conn = self.store.connect()
+        try:
+            self.assertEqual(conn.execute('PRAGMA quick_check').fetchone()[0], 'ok')
+            self.assertEqual(conn.execute('PRAGMA foreign_key_check').fetchall(), [])
+            self.assertEqual(conn.execute('SELECT COUNT(*) FROM notes WHERE folderId IS NOT NULL'
+                                          ' AND folderId NOT IN (SELECT id FROM folders)').fetchone()[0], 0)
+        finally:
+            conn.close()
+
+    def test_T10_create_in_folder_racing_folder_deletion_has_one_documented_outcome(self):
+        # Documented outcomes: create 201 then delete 409 (folder not empty), or delete 204 then
+        # create 404 (missing folder, never implicit creation). 503 database_busy is the only other case.
+        for round_no in range(25):
+            with self.subTest(round=round_no):
+                # Readiness lapses 10 s after the last probe and this harness runs no probe loop;
+                # a slow round under load would otherwise make setup fail with 503 not-ready.
+                self.app.probe_once()
+                folder_id = self.folder(f'Race {round_no}')[1]['id']
+                folder_tag = self.request(f'/api/v1/folders/{folder_id}')[2]['ETag']
+                created, deleted = self._race(
+                    lambda: self.create(f'in {round_no}', 'x', folder=folder_id),
+                    lambda: self.request(f'/api/v1/folders/{folder_id}', 'DELETE',
+                                         headers={'HTTP_IF_MATCH': folder_tag}))
+                pair = (created[0], deleted[0])
+                if 503 in pair:
+                    self.assertEqual(self._busy_codes(created, deleted), {'database_busy'})
+                else:
+                    self.assertIn(pair, {(201, 409), (404, 204)})
+                folder_exists = self.request(f'/api/v1/folders/{folder_id}')[0] == 200
+                if pair == (201, 409):
+                    self.assertTrue(folder_exists)
+                    self.assertEqual(self.request(created[2]['Location'])[1]['folderId'], folder_id)
+                if pair == (404, 204):
+                    self.assertFalse(folder_exists)
+                self._assert_store_consistent()
+
+    def test_T10_move_into_folder_racing_folder_deletion_has_one_documented_outcome(self):
+        # Documented outcomes: move 200 then delete 409, or delete 204 then move 404.
+        for round_no in range(25):
+            with self.subTest(round=round_no):
+                self.app.probe_once()  # see the readiness note in the create race test
+                folder_id = self.folder(f'Target {round_no}')[1]['id']
+                folder_tag = self.request(f'/api/v1/folders/{folder_id}')[2]['ETag']
+                _, note, nh = self.create(f'loose {round_no}', 'x')
+                moved, deleted = self._race(
+                    lambda: self.request(nh['Location'] + '/folder', 'PUT', {'folderId': folder_id},
+                                         {'HTTP_IF_MATCH': nh['ETag']}),
+                    lambda: self.request(f'/api/v1/folders/{folder_id}', 'DELETE',
+                                         headers={'HTTP_IF_MATCH': folder_tag}))
+                pair = (moved[0], deleted[0])
+                if 503 in pair:
+                    self.assertEqual(self._busy_codes(moved, deleted), {'database_busy'})
+                else:
+                    self.assertIn(pair, {(200, 409), (404, 204)})
+                current = self.request(nh['Location'])[1]
+                if pair == (200, 409):
+                    self.assertEqual(current['folderId'], folder_id)
+                    self.assertEqual(self.request(f'/api/v1/folders/{folder_id}')[0], 200)
+                if pair == (404, 204):
+                    self.assertIsNone(current['folderId'])
+                    self.assertEqual(self.request(f'/api/v1/folders/{folder_id}')[0], 404)
+                self._assert_store_consistent()
 
 
 # --------------------------------------------------------------------------
