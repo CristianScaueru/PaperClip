@@ -46,9 +46,9 @@ Baseline text equality must not mask unresolved operations. Browser warning supp
 
 ## Verification evidence and completion checklist
 
-- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/conflicts.spec.ts` on a server started from `web/dist`. Observed on the LOC-11 revision: 10 passed. Revision: the commit that contains this record (see LOC-11 table).
-- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/conflicts.spec.ts` on a server started from `web/dist`. Observed on the LOC-11 revision: 10 passed. Re-measured on main at `6863b9d`: `conflicts.spec.ts` has 10 tests (`npx playwright test --list`). CI run [53292510768](https://github.com/CristianScaueru/PaperClip/actions/runs/53292510768/job/165039933464), job “Web build and browser tests”, passed all 79 tests in the suite, including these 10.
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Covered in `conflicts.spec.ts` (CI run 53292510768 at `6863b9d`, passed): “a third writer during review is rejected again and the local buffer survives” (412), “Save and leave never navigates after a failed save” (507 keeps the editor), “Save and leave waits for the latest text” (typing during the save), and “a note deleted elsewhere is never resurrected”.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows S5, S6, S7 and O14 in `traceability.md` name T14 as an owner and cite these tests; the rows were checked, and only E7 was changed in this pull request.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Reviewed at `6863b9d`: T14 changes no API contract and uses the T09 conditional-write contract unchanged; prerequisite T13 is ticked with the evidence above.
 
 [Back to roadmap](README.md)
