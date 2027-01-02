@@ -1,6 +1,6 @@
 # T01 — Resolve architecture and release decision gates
 
-- [~] Decisions recorded and re-checked at d3b8fa8 (LOC-44). Completion checklist item 2 remains open.
+- [x] Decisions recorded and re-checked at d3b8fa8 (LOC-44). Regression checklist item closed as not applicable at dd06a1f (LOC-97).
 
 ## Goal
 
@@ -49,7 +49,7 @@ QA (LOC-19, branch head 3a7eeb6): criteria 1 to 3 are ticked on file evidence (`
 ## Verification evidence and completion checklist
 
 - [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision: d3b8fa8. Procedure: file review with `sed -n '7,31p' docs/decisions/0001-implementation.md`, `sed -n '20,25p' docs/decisions/0001-implementation.md` and `sed -n '32p' docs/decisions/0002-scope-review.md`. Expected: a recorded selection or owner for each gate, and separate web/API topology. Observed: API, web, SQLite, init, registry, license owner and capacity entries at 0001:7-31; topology at 0001:20-25; real-time row at 0002:32. No runtime check applies to decision records. Result: PASS on file evidence. Runtime pins, registry, license and measured capacity remain pending under T20/T21, as the file states.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. **Open (LOC-44):** T01 records decisions and changes no executable behaviour, so there is no failure or concurrency path to cover. Owner: Backend & Technical Lead, to decide what a decision-record check should assert.
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Not applicable, with reason (LOC-97, decided by the Backend & Technical Lead). T01 changes no executable path: its proposed paths are `docs/decisions/` and `docs/support-matrix.md`, and its steps are document decisions, with no runtime component, so there is no failure or concurrency behaviour to regression-test. A decision-record field check was considered and not added: the records are prose, and a check for headings would test layout rather than behaviour, and would not show that a decision is sound. The only executable check that reads these files is `tests/docs/check_links.py` (CI job `repository-checks`), which checks Markdown links and not content. A reviewer can confirm this by reading steps 1 to 6 above, which contain no runtime step.
 - [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Only the decisions row in `traceability.md` cites T01; it now cites the d3b8fa8 lines above. All Markdown links in the task files and traceability resolve at d3b8fa8 (304 checked, 0 broken).
 - [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. T01 has no prerequisites. Unresolved gates (runtime pins, registry, license, measured capacity) are recorded in the file and owned by T20/T21.
 

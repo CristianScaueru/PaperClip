@@ -161,6 +161,16 @@ class Store:
                 conn.execute('COMMIT')
                 return result  # Only a successful COMMIT may acknowledge a mutation.
             except sqlite3.Error as exc:
+                if committing:
+                    problem = storage_error(exc)
+                    if problem.code == 'storage_full':
+                        # Disk full at COMMIT: SQLite could not complete the write, so the
+                        # transaction is not durable and nothing was acknowledged. Report 507.
+                        raise problem from None
+                    # Any other COMMIT failure is ambiguous: it may have reached disk. Never
+                    # retry, never report retryable busy, and never imply rollback.
+                    raise Problem(503, 'storage_unavailable',
+                                  'Commit outcome unknown. Reconcile with GET before retrying.') from None
                 rolled_back = False
                 if conn:
                     conn.set_progress_handler(None, 0)
@@ -169,7 +179,9 @@ class Store:
                             conn.execute('ROLLBACK')
                         rolled_back = True
                     except sqlite3.Error:
-                        pass
+                        # Rollback failure is not evidence of absence: mark storage unhealthy.
+                        raise Problem(503, 'storage_unavailable',
+                                      'Rollback failed; storage unavailable. Contact the operator.') from None
                 problem = storage_error(exc)
                 if (not committing and rolled_back and problem.code == 'database_busy'
                         and attempt + 1 < attempts and time.monotonic()+0.1 < deadline):
