@@ -16,7 +16,7 @@
 
 services:
   paperclip:
-    image: ghcr.io/cristianscaueru/paperclip@sha256:REPLACE_WITH_QUALIFIED_DIGEST
+    image: ghcr.io/cristianscaueru/paperclip@sha256:2b4bde00513f932369c84f00a10bc06f4930c9f37b4a5b5154e317a6af851506
     restart: on-failure:3
     stop_grace_period: 30s
     ports:
