@@ -5,7 +5,8 @@ Checks what can be checked without a browser:
   one recorded in docs/api/README.md;
 - the header differs from the strict one only in img-src, and every other page keeps the
   strict header;
-- the page and its configuration name no other origin, and Try it out is off (supportedSubmitMethods: []);
+- the page and its configuration name no other origin, and Try it out is on for the four API methods
+  (LOC-144), with Accept forced to application/json for /api requests;
 - the files the page loads are served from /swagger-ui/, and the Dockerfile and swagger/build.sh bundle them.
 
 A browser check (no request to another origin, every operation listed, no CSP violation) is the
@@ -101,9 +102,10 @@ class SwaggerTests(unittest.TestCase):
         self.assertNotRegex(page, r'https?://|//[a-z]')
         self.assertIn('href="/api/openapi.json"', page)
 
-    def test_configuration_reads_the_document_with_try_it_out_off_and_no_validator(self):
+    def test_configuration_reads_the_document_with_try_it_out_on_and_no_validator(self):
         self.assertIn("url: '/api/openapi.json'", INIT_JS)
-        self.assertIn('supportedSubmitMethods: []', INIT_JS)
+        self.assertIn("supportedSubmitMethods: ['get', 'put', 'post', 'delete']", INIT_JS)
+        self.assertIn("request.headers.Accept = 'application/json'", INIT_JS)
         self.assertIn('validatorUrl: null', INIT_JS)
         self.assertNotRegex(INIT_JS, r'https?://|//[a-z]', 'the configuration must not name another origin')
 
