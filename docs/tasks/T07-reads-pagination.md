@@ -39,9 +39,9 @@ Never use offset pagination or promise a total count, backup, or lossless change
 
 ## Acceptance criteria and tests
 
-- [ ] Traverse more than 100 notes with tied timestamps exactly once when unchanged; empty and final pages omit next.
-- [ ] Delete cursor boundary and restart between pages; next still uses ordering key.
-- [ ] Invalid limits, malformed cursors and unsupported query params return 400; fresh reads never return deleted content.
+- [x] QA-verified: `test_T07_over_100_tied_timestamps_traversed_exactly_once` (130 notes, tied `createdAt`, 6 pages); `test_T07_empty_collection_has_no_next_and_empty_items`.
+- [x] QA-verified: `test_T07_cursor_boundary_deleted_and_restart_between_pages_keeps_ordering`.
+- [x] QA-verified: `test_T07_invalid_limits_cursors_and_query_params_return_400`; `test_T07_fresh_reads_never_return_deleted_content`.
 
 ## Verification evidence and completion checklist
 

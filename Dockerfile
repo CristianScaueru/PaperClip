@@ -51,4 +51,6 @@ HEALTHCHECK --interval=10s --timeout=2s --start-period=30s --retries=3 \
 
 # Storage is never initialized implicitly. First use runs `python -m api init`
 # once against an empty volume (see docs/deployment.md).
-CMD ["python", "-m", "api", "serve"]
+# --host 0.0.0.0 is required inside the container so the published port can reach the
+# process. The bare command listens on 127.0.0.1 only (api/__main__.py --host default).
+CMD ["python", "-m", "api", "serve", "--host", "0.0.0.0"]

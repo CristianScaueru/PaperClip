@@ -40,9 +40,9 @@ Missing marker/database, read-only/wrong mount, failed migration and second owne
 
 ## Acceptance criteria and tests
 
-- [ ] Fresh explicit initialization creates one usable store; subsequent ordinary boots preserve its identity.
-- [ ] Missing either marker or database and incompatible schemas fail without creating replacement data.
-- [ ] A second process fails ownership checks while the first remains usable; failed migration rolls back and effective pragmas are verified.
+- [x] QA-verified: `test_T03_fresh_init_creates_usable_store_and_restart_preserves_identity`; `test_T03_initialization_refuses_nonempty_directory_and_preserves_files`.
+- [x] QA-verified: `test_T03_missing_marker_or_database_fails_without_creating_replacement`; existing `test_startup_safety_and_schema` (incompatible schema).
+- [x] QA-verified: `test_T03_second_owner_refused_and_first_remains_usable`; `test_T03_effective_pragmas_are_verified_on_each_connection`; `test_T03_failed_initialization_rolls_back_and_writes_no_marker`. Caveat: schema v1 has no migration path yet, so only the initialization transaction rollback is exercised.
 
 ## Verification evidence and completion checklist
 

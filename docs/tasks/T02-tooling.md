@@ -41,7 +41,9 @@ Missing tools fail with clear instructions. Parallel tests own isolated database
 
 - [ ] A fresh checkout installs locked dependencies and runs documented checks without undocumented global packages.
 - [ ] API and web build separately; a web consumer can use only HTTP responses.
-- [ ] Test cleanup refuses operator-volume paths and records reproducible fixtures.
+- [x] Test cleanup refuses operator-volume paths and records reproducible fixtures. Evidence: `tests/fixture_guard.py` (refuses operator volume and source tree), `tests/test_fixture_guard.py` (7 tests), `tests/test_task_acceptance.py:828` (`remove_tree` via `addCleanup`), `tests/FIXTURES.md:15`.
+
+QA (LOC-19, branch head 3a7eeb6): criterion 3 is ticked. The guard `tests/fixture_guard.py` refuses operator-volume and source-tree paths (`tests/test_fixture_guard.py`, 7 of 7 pass), `T17Shutdown` cleans up through `remove_tree` (`tests/test_task_acceptance.py:828`), and `tests/FIXTURES.md` is updated. Criteria 1 and 2 (fresh-checkout install, separate API and web builds) were not verified in this pass and stay open. The completion checklist stays open.
 
 ## Verification evidence and completion checklist
 

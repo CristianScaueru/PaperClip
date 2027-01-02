@@ -28,6 +28,8 @@ class App:
         self.store, self.assets = store, Path(assets).resolve()
         self.origins = {origin(public_origin), *(origin(v) for v in cors)}
         self.stopping = threading.Event()
+        self._idle = threading.Condition()
+        self._active = 0
         self.last_probe = 0
         self.probe_code = 'storage_unavailable'
         self.probe_once()
@@ -50,7 +52,28 @@ class App:
     def ready(self):
         return not self.stopping.is_set() and time.monotonic() - self.last_probe < 10
 
+    def drain(self, timeout):
+        """Wait until no request is inside the app, or until timeout. True when idle."""
+        deadline = time.monotonic() + timeout
+        with self._idle:
+            while self._active:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    return False
+                self._idle.wait(remaining)
+        return True
+
     def __call__(self, env, start_response):
+        with self._idle:
+            self._active += 1
+        try:
+            return self._handle(env, start_response)
+        finally:
+            with self._idle:
+                self._active -= 1
+                self._idle.notify_all()
+
+    def _handle(self, env, start_response):
         request_id = 'req-' + uuid.uuid4().hex
         headers = {'Cache-Control': 'no-store', 'X-Request-Id': request_id,
                    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer'}
@@ -61,7 +84,7 @@ class App:
                 headers['Vary'] = 'Origin'
                 if supplied_origin:
                     if supplied_origin not in self.origins:
-                        raise Problem(403, 'origin_not_allowed', 'Origin not allowed.')
+                        raise Problem(403, 'origin_not_allowed', 'Origin not allowed. Operator: add this exact origin to PAPERCLIP_PUBLIC_ORIGIN or PAPERCLIP_CORS_ALLOWED_ORIGINS.')
                     headers.update({'Access-Control-Allow-Origin': supplied_origin,
                                     'Access-Control-Expose-Headers': 'ETag, Location, Retry-After'})
                 accept = env.get('HTTP_ACCEPT', '*/*')
@@ -83,6 +106,10 @@ class App:
                    'requestId': request_id, 'retryable': status in (503, 507)}
             if exc.errors is not None:
                 doc['errors'] = exc.errors
+            if exc.code == 'not_found' and env['PATH_INFO'].startswith('/api/v1/'):
+                # integrations.md: missing-note errors carry a `collection` navigation link.
+                collection = '/api/v1/folders' if env['PATH_INFO'].startswith('/api/v1/folders') else '/api/v1/notes'
+                doc['links'] = [link('collection', collection)]
             if exc.code == 'method_not_allowed':
                 headers['Allow'] = exc.detail
         except Exception:
@@ -160,6 +187,8 @@ class App:
             row = self.store.read(lambda conn: self.get(conn, kind, resource_id))
             return 200, representation(row, kind), {'ETag': tag(row)}
         if not self.ready():
+            if self.stopping.is_set():
+                raise Problem(503, 'temporarily_unavailable', 'Service is shutting down. Retry later.')
             raise Problem(503, 'storage_unavailable', 'Service is not ready for writes.')
         data = None
         if method in ('POST', 'PUT'):
@@ -295,7 +324,8 @@ class App:
                 while offset >= 0 and index < len(row['content']) and folded_count < offset:
                     folded_count += len(row['content'][index].casefold())
                     index += 1
-                item['excerpt'] = row['content'][max(0, index-40):index+160] if offset >= 0 else row['content'][:160]
+                if offset >= 0:  # title-only matches carry no body excerpt
+                    item['excerpt'] = row['content'][max(0, index-40):index+160]
                 item['links'].append(link('open', '/notes/' + row['id']))
         first_query = {k: v for k, v in query.items() if k != 'cursor'}
         url = lambda values: path + ('?' + urlencode(values) if values else '')

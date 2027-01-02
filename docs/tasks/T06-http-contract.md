@@ -40,9 +40,11 @@ Forwarding headers alone cannot establish trusted origin. Unknown response field
 
 ## Acceptance criteria and tests
 
-- [ ] Discovery links resolve through the documented public origin; full representations and summaries contain only specified fields.
-- [ ] Allowed browser preflight and writes succeed with required headers; disallowed/null origins return 403 and change nothing; no-Origin CRUD remains possible.
-- [ ] All defined 400/403/404/405/406/409/412/413/415/422/428/500/503/507 paths use safe documented errors; API misses never return HTML.
+- [x] Discovery links resolve through the documented public origin; full representations and summaries contain only specified fields. Evidence: `test_T06_discovery_links_all_resolve_under_public_origin`, `test_T06_full_and_summary_representations_contain_only_specified_fields` (`tests/test_task_acceptance.py`).
+- [x] Allowed browser preflight and writes succeed with required headers; disallowed/null origins return 403 and change nothing; no-Origin CRUD remains possible. Evidence: `test_T06_allowed_origin_write_exposes_etag_and_location`, `test_T06_null_and_disallowed_origins_refused_for_every_mutation_and_change_nothing`, `test_cors_denies_actual_mutation` (`tests/test_api.py`).
+- [x] All defined 400/403/404/405/406/409/412/413/415/422/428/500/503/507 paths use safe documented errors; API misses never return HTML. Evidence: `test_T06_every_error_path_uses_problem_json_not_html` (400, 404, 405, 406, 412, 415, 422, 428), `test_T06_unhandled_failure_is_safe_500_problem_without_exception_text` (500), `test_T06_null_and_disallowed_origins_refused_for_every_mutation_and_change_nothing` (403), `test_T08_changing_any_decoded_field_under_key_is_409_and_mutates_nothing` (409), `test_T05_transport_body_exactly_2MiB_accepted_and_one_over_413` (413), `test_T04_lock_beyond_5s_bounded_503_at_most_three_attempts_then_recovers` (503), `test_T04_full_disk_returns_507_within_deadline_and_recovers` (507).
+
+QA (LOC-19, branch head 3a7eeb6): criteria 1 to 3 are ticked on named tests that pass in the 54-test acceptance suite at this head (`tests/test_task_acceptance.py`; `tests/test_api.py` for CORS). Criterion 3's 14 codes are each asserted by a named test (see the tick). Browser and container checks stay pending in T21. The completion checklist stays open.
 
 ## Verification evidence and completion checklist
 

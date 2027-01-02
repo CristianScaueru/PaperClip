@@ -1,6 +1,6 @@
 # T16 — Deliver independent API client and contract guide
 
-- [ ] Planned; not started.
+- [~] Implemented; T21 acceptance pending. Client, smoke script, contract guide and tests are in the repository; see the checkboxes below.
 
 ## Goal
 
@@ -19,7 +19,7 @@ Principles: [EP-02](../engineering-principles.md#ep-02), [EP-03](../engineering-
 
 ## Proposed affected paths
 
-`examples/, docs/api/, tests/integration-client/`. These are proposed implementation locations, not existing artifacts or technology selections.
+As implemented: `examples/python_client/` (stdlib-only client `paperclip_client.py` and `smoke.py`), `docs/api/README.md` (contract guide), `tests/test_integration_client.py`. The original proposal named `tests/integration-client/`; that path is not importable as a Python package, so it was replaced.
 
 ## Implementation steps
 
@@ -39,8 +39,8 @@ Examples operate on their own disposable notes, never enumerate-and-delete exist
 
 ## Acceptance criteria and tests
 
-- [ ] Client completes note CRUD and folder/search/move cycle solely from entry URL/returned links.
-- [ ] Injected 502/503/504 and dropped POST show bounded eligible retry with one created resource; 412 never blindly overwrites.
+- [x] Client completes note CRUD and folder/search/move cycle solely from entry URL/returned links. Evidence: `test_entry_discovery_and_full_cycle_uses_only_returned_links`; live smoke run against a wsgiref server (`smoke test passed`, all created resources cleaned up).
+- [x] Injected 502/503/504 and dropped POST show bounded eligible retry with one created resource; 412 never blindly overwrites. Evidence: `test_dropped_keyed_post_is_retried_with_same_key_and_creates_one_note`, `test_gateway_503_on_get_is_retried_with_doubling_backoff`, `test_retries_are_bounded_to_three_and_then_report_uncertainty`, `test_stale_if_match_is_raised_once_and_never_overwrites`.
 - [ ] Run documented examples verbatim against test image later in T21 and retain output with no note-content leaks in service logs.
 
 ## Verification evidence and completion checklist

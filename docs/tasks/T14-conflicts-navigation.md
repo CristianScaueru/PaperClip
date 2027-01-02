@@ -1,6 +1,6 @@
 # T14 — Implement conflict review and unsaved navigation
 
-- [ ] Planned; not started.
+- [x] Implemented and browser-verified (LOC-11). Tests: `web/tests/conflicts.spec.ts` (10) and `web/tests/save.spec.ts`; existing two-tab and Stay/Discard cases in `app.spec.ts`.
 
 ## Goal
 
@@ -40,15 +40,15 @@ Baseline text equality must not mask unresolved operations. Browser warning supp
 
 ## Acceptance criteria and tests
 
-- [ ] Two-tab conflict preserves winner and local buffer; third-writer conflict during resolution is rejected again.
-- [ ] Stay retains text; Discard leaves without extra write; Save and leave waits and never navigates on failure or newer unsaved typing.
-- [ ] Deleted-note save cannot resurrect old identity; explicit new creation receives a distinct ID.
+- [x] Two-tab conflict preserves winner and local buffer; third-writer conflict during resolution is rejected again. Evidence: `conflicts.spec.ts` “two-tab conflict…” (saved winner shown in the conflict panel, local buffer kept, Save disabled); “a third writer during review is rejected again…” (PUT with the reviewed tag returns 412, server keeps the third writer's text, local buffer kept); “Use saved version…” (confirmation required); “Keep editing…” (no write).
+- [x] Stay retains text; Discard leaves without extra write; Save and leave waits and never navigates on failure or newer unsaved typing. Evidence: `conflicts.spec.ts` “Stay keeps text; Discard leaves with no extra write…” (zero POST/PUT/DELETE on Discard; server keeps the last saved text); “Save and leave never navigates after a failed save…” (507 keeps the dialog and editor); “Save and leave waits for the latest text…” (typing during the save keeps the editor open, server keeps A); `app.spec.ts` “unsaved navigation supports Stay, Discard and Save and leave”.
+- [x] Deleted-note save cannot resurrect old identity; explicit new creation receives a distinct ID. Evidence: `conflicts.spec.ts` “a note deleted elsewhere is never resurrected…” (save after external delete shows Note unavailable, text kept, Save disabled; explicit creation returns a different ID; the old ID stays 404). Unsaved-change warning: “closing or reloading with unsaved text…” checks the cancelled beforeunload event for dirty and clean states; the native prompt itself is not driven by Playwright. Tab-close and crash limits are stated in the in-app leave dialog: “Your edits are only in this tab…”.
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Command: `cd web && npm run build && npx playwright test tests/conflicts.spec.ts` on a server started from `web/dist`. Observed on the LOC-11 revision: 10 passed. Revision: the commit that contains this record (see LOC-11 table).
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
+- [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
 
 [Back to roadmap](README.md)

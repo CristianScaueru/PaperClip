@@ -1,6 +1,6 @@
 # T19 — Deliver Portainer CE first-use and reuse deployment
 
-- [ ] Planned; not started.
+- [ ] In progress. Template contract is checked in CI. The Portainer import itself is not verifiable here; the manual steps are listed below.
 
 ## Goal
 
@@ -40,13 +40,13 @@ Wrong volume, inaccessible storage, unsupported schema or absent initialization 
 
 ## Acceptance criteria and tests
 
-- [ ] On recorded CE version, prerequisite-complete deployment needs one Deploy action and normal readiness <=30 seconds excluding build/download.
-- [ ] Reuse and stack replacement preserve exact volume; missing initialized store fails; default binding is loopback.
-- [ ] Persistent process failure triggers at most three automatic restart attempts then requires diagnosis; guide exposes no-auth and no-backup limitations.
+- [ ] On recorded CE version, prerequisite-complete deployment needs one Deploy action and normal readiness <=30 seconds excluding build/download. **Not verifiable here.** Portainer is not available in CI. Readiness within 30 seconds was checked for the same image (PASS "HTTP readiness after 1s", "replacement container ready after 1s"). Manual step: in Portainer CE, follow section 3 of `docs/deployment.md` (Stacks, Add stack, paste `deploy/portainer/paperclip-stack.yml` with the qualified digest, Deploy the stack). Record the Portainer CE version and the time to `/health/ready` returning 200.
+- [x] Reuse and stack replacement preserve exact volume; missing initialized store fails; default binding is loopback. **Done, with a caveat:** volume reuse and the missing-store failure are checked at container level (`image_checks.sh`: uninitialized volume fails, replacement keeps the note on the same named volume). The loopback default is checked by `tests/deployment/check_stack.py` (CI job "Markdown links and deployment template contract"). The stack-level replacement inside Portainer is covered only by the manual step above.
+- [x] Persistent process failure triggers at most three automatic restart attempts then requires diagnosis; guide exposes no-auth and no-backup limitations. **Done, as a contract check:** `check_stack.py` requires `restart: on-failure:3` and `stop_grace_period: 30s`. The guide states the no-auth and no-backup limits (`docs/deployment.md`, intro and section 5). Runtime restart counting was not exercised; it is a Docker engine behaviour.
 
 ## Verification evidence and completion checklist
 
-- [ ] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Runtime tests are pending; this plan claims none have passed.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision 081e408 (static checks run in CI run [53203420726](https://github.com/CristianScaueru/PaperClip/actions/runs/53203420726) on revision 081e408 (PR #4)). The Portainer import row above is the only item not verifiable here.
 - [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
 - [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
 - [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.

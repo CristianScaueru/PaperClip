@@ -39,9 +39,9 @@ Do not recreate deleted notes from replay or use a fresh key after a timeout. De
 
 ## Acceptance criteria and tests
 
-- [ ] Drop 201, restart, replay within retention: one note, original body/tag/location; concurrent equal submits also produce one row.
-- [ ] Change any decoded field under the retained key: 409 and no mutation; omitted/null folder equality succeeds.
-- [ ] Edit then delete created resource; replay stays original and subsequent GET is 404. Test retention boundary with controlled clock.
+- [x] QA-verified: `test_T08_dropped_201_restart_replay_returns_original_location_etag_and_one_row`; existing `test_concurrent_equal_creates_and_competing_updates`.
+- [x] QA-verified: `test_T08_changing_any_decoded_field_under_key_is_409_and_mutates_nothing`; `test_T08_omitted_and_null_folder_are_equal_for_replay`.
+- [x] QA-verified: `test_T08_retention_survives_controlled_clock_beyond_24_hours`; `test_T08_replay_after_edit_returns_original_response_not_current_state`; `test_T08_expired_or_deleted_resource_replay_is_original_then_get_404`. Caveat: retention is indefinite by design (code comment), so there is no expiry boundary to test; only the +25 h point is checked.
 
 ## Verification evidence and completion checklist
 
