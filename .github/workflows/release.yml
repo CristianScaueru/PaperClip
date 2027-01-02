@@ -67,6 +67,20 @@ jobs:
             echo "image_id_build_b=$b"
             echo "reproducible=$result"
           } | tee "$out/comparison.txt"
+          # Diagnostics, kept whether or not the IDs match: the layer digests, the history and the
+          # full inspect output of each build, with the differences printed in the log.
+          for x in a b; do
+            docker image inspect --format '{{json .RootFS.Layers}}' "paperclip:repro-$x" \
+              | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)))' > "$out/layers-$x.txt"
+            docker history --no-trunc --format '{{.CreatedBy}}' "paperclip:repro-$x" > "$out/history-$x.txt"
+            docker image inspect "paperclip:repro-$x" > "$out/inspect-$x.json"
+          done
+          echo "--- layer digests that differ (a vs b):"
+          diff "$out/layers-a.txt" "$out/layers-b.txt" | tee "$out/layer-diff.txt" || true
+          echo "--- history that differs:"
+          diff "$out/history-a.txt" "$out/history-b.txt" | tee "$out/history-diff.txt" || true
+          echo "--- inspect output that differs:"
+          diff "$out/inspect-a.json" "$out/inspect-b.json" | tee "$out/inspect-diff.txt" || true
           [ "$result" = true ]
       - name: Record versions used by the build
         if: always()
@@ -79,7 +93,7 @@ jobs:
             echo "runtime_python=$(docker run --rm --entrypoint python paperclip:repro-a -c 'import sys; print(sys.version.split()[0])' 2>/dev/null || echo unavailable)"
             echo "runtime_waitress=$(docker run --rm --entrypoint python paperclip:repro-a -c 'import importlib.metadata as m; print(m.version("waitress"))' 2>/dev/null || echo unavailable)"
           } | tee "$out/versions.txt"
-      - name: Keep the comparison and versions
+      - name: Keep the comparison, diagnostics and versions
         if: always()
         uses: actions/upload-artifact@v4
         with:
