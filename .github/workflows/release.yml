@@ -27,7 +27,7 @@ jobs:
     # LOC-115 (G3): two builds of the same clean checkout, with no build cache, must produce
     # the same image ID. The comparison and the versions are uploaded as a CI artifact.
     name: Reproducible image build (build twice, compare image IDs)
-    needs: qualify
+    needs: [qualify]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
