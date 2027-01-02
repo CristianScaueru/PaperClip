@@ -60,7 +60,11 @@ pass "container ready on http://localhost:8080"
 cd "$ROOT"
 python "$OUT/python-example.py" > "$OUT/python-example.out" 2>&1 \
   || { cat "$OUT/python-example.out" >&2; fail "documented Python example failed"; }
-pass "documented Python example ran verbatim"
+# The example prints the ID of each note its search finds. Exactly one must be printed, so an
+# example that silently finds nothing fails the job.
+[ "$(grep -c . "$OUT/python-example.out")" -eq 1 ] \
+  || { cat "$OUT/python-example.out" >&2; fail "documented Python example must print exactly one note ID"; }
+pass "documented Python example ran verbatim and printed one note ID"
 
 bash -c "$(cat "$OUT/smoke-command.txt")" > "$OUT/smoke.out" 2>&1 \
   || { cat "$OUT/smoke.out" >&2; fail "documented smoke-test command failed"; }

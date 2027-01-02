@@ -18,6 +18,8 @@ SENTINELS=(
   "must not land"
   "alpha"
   "beta"
+  "Smoke"
+  "stale write"
 )
 
 [ -r "$LOG" ] || { echo "ERROR: cannot read $LOG" >&2; exit 2; }

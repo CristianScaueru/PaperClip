@@ -44,7 +44,7 @@ Ideas and contributions are welcome through repository issues and pull requests.
 
 ### Checks
 
-These are the commands CI runs (`.github/workflows/ci.yml`). The only Python dependency is the pinned `requirements.txt` (`waitress==3.0.2`); nothing else is installed globally. Python 3.11 is the reference version.
+These are the Python commands that the `api` and `repository-checks` jobs in CI run (`.github/workflows/ci.yml`). Both jobs install only the pinned `requirements.txt` (`waitress==3.0.2`) and nothing else. Python 3.11 is the reference version. The web build and the Compose stack have their own jobs in the same file and are not covered by this sentence.
 
 ```bash
 python -m pip install -r requirements.txt
