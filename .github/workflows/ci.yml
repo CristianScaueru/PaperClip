@@ -87,6 +87,9 @@ jobs:
           set -o pipefail
           mkdir -p "$EVIDENCE_DIR"
           bash tests/container/image_checks.sh paperclip:ci 2>&1 | tee "$EVIDENCE_DIR/image-checks.log"
+      - name: Image built from an owner-only checkout (umask 077) starts and serves / and /api/
+        # GitHub's checkout is group/world-readable, which hides permission bugs in the Dockerfile (LOC-142).
+        run: bash tests/container/restrictive_checkout.sh
       - name: Record CI build evidence (revision, image ID, versions, fixtures, check outcomes)
         if: always()
         env:
