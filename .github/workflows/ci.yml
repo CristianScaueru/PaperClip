@@ -29,11 +29,9 @@ jobs:
         run: bash tests/container/process_lifecycle.sh python
 
   t17-strict-shutdown:
-    # TRACKED BY LOC-20, ALLOWED TO FAIL. The strict test is not loosened or skipped.
-    # While LOC-20 is open, this job is not a required check.
-    # When LOC-20 closes: delete the continue-on-error line below and mark this check required again.
+    # LOC-20 is closed. This job is blocking and is a required check. The strict test is not
+    # loosened or skipped.
     name: "T17 strict new-writes shutdown test (LOC-20, allowed to fail)"
-    continue-on-error: true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
