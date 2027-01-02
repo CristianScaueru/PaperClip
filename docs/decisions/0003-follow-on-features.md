@@ -114,14 +114,16 @@ and say how in its pull request.
 
 ## Acceptance criteria and traceability
 
-The numbered acceptance criteria for features 1 to 9 are in the analysis (LOC-55), not in this
-repository. They are not yet recorded in [traceability](../tasks/traceability.md). Traceability rows
-for each criterion are to be added when the criteria are copied in, each with its status and evidence.
-Until then no feature criterion is marked verified here.
+The numbered acceptance criteria for features 1 to 9 are copied verbatim from the analysis (LOC-55) into
+[follow-on feature traceability](../tasks/follow-on-traceability.md): 77 criteria, with IDs `F1-AC1` to
+`F9-AC11`, one row each. Every row is **Pending**. No feature criterion is marked verified, because no
+feature is implemented by this record. The version 1 matrix ([traceability](../tasks/traceability.md))
+is unchanged. Each feature slice records its own verdicts in the follow-on matrix when it ships.
 
 ## Result
 
 This record adds no application code. It changes the scope records in `docs/README.md` and
-`docs/engineering-principles.md` to match, and nothing else. Release evidence for version 1 (candidate
+`docs/engineering-principles.md` to match, and adds the follow-on traceability matrix in
+`docs/tasks/follow-on-traceability.md`. Nothing else changes. Release evidence for version 1 (candidate
 `56b9120`) does not cover any release that includes these features; each feature needs its own
 verification on the image it ships in.
