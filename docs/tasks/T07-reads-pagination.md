@@ -1,6 +1,6 @@
 # T07 — Implement note reads and stable keyset pagination
 
-- [~] Reads and keyset pagination verified at d3b8fa8 (LOC-44). Checklist item 2 stays open.
+- [x] Reads and keyset pagination verified at d3b8fa8 (LOC-44); regression checklist item closed at dd06a1f (LOC-97).
 
 ## Goal
 
@@ -46,8 +46,8 @@ Never use offset pagination or promise a total count, backup, or lossless change
 ## Verification evidence and completion checklist
 
 - [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. Command: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1). Named tests, all OK: `test_T07_over_100_tied_timestamps_traversed_exactly_once` (130 notes, 6 pages), `test_T07_empty_collection_has_no_next_and_empty_items`, `test_T07_cursor_boundary_deleted_and_restart_between_pages_keeps_ordering`, `test_T07_invalid_limits_cursors_and_query_params_return_400`, `test_T07_fresh_reads_never_return_deleted_content`. Result: PASS.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. **Open (LOC-44):** step 5 and acceptance A04 describe non-snapshot traversal under concurrent creates and edits, and A04 says this is 'not separately tested'. Only deletion of the cursor boundary is exercised. Owner: Backend & Technical Lead, to add a create/edit-during-traversal test.
-- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Row A04 cites the d3b8fa8 runs and stays [~].
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Closed (LOC-97). Code revision dd06a1f (on a476cc6). Command: `python3 tests/run_api_suite.py` with waitress 3.0.2 importable. Named test: `test_T07_traversal_with_creates_and_edits_between_pages_is_non_snapshot_and_duplicate_free`. It walks `limit=5` pages over 23 notes and creates one note and edits one unvisited note between each of the first three page requests. It asserts every page returns 200, no id repeats within a page or across pages, an edited note shows its new title when reached, every unchanged or edited original is visited, and the walk ends within 20 pages. It does not require notes created during the walk to appear, which is the documented non-snapshot behaviour. Result: passes; 99 tests OK; 10 of 10 full-suite repeats passed. It passes on `origin/main` too, because it pins behaviour the code already had.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Row A04 cites the d3b8fa8 runs and, from LOC-97 (dd06a1f), the concurrent-change test; it is now [x].
 - [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Prerequisite T06 acceptance criteria are met.
 
 [Back to roadmap](README.md)
