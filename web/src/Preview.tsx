@@ -2,6 +2,7 @@ import {Component, type ReactNode} from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeSanitize from 'rehype-sanitize';
+import {Button} from './components/atoms/Button';
 
 // rehype-sanitize compares protocols case-sensitively, so an explicit HTTPS:// link would be dropped.
 // Normalize only the three allowed schemes before sanitizing; every other value is left for the sanitizer to reject.
@@ -27,7 +28,7 @@ function safeUrl(value: string) {
 class Boundary extends Component<{children: ReactNode}, {failed: boolean}> {
   state = {failed: false};
   static getDerivedStateFromError() { return {failed: true}; }
-  render() { return this.state.failed ? <p role="alert">Preview unavailable. <button onClick={() => this.setState({failed: false})}>Retry preview</button></p> : this.props.children; }
+  render() { return this.state.failed ? <p role="alert">Preview unavailable. <Button onClick={() => this.setState({failed: false})}>Retry preview</Button></p> : this.props.children; }
 }
 // Test seam: the browser suite sets this key to make rendering throw, proving the error boundary keeps editing and saving usable.
 const FAULT_KEY = 'paperclip.test.previewFault';

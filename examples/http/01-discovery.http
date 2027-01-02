@@ -1,0 +1,28 @@
+# PaperClip API examples: 01-discovery.http
+#
+# This file only reads. It modifies no data.
+# The API has no authentication. Run it only against an instance you control.
+# See README.md in this folder for how to start a disposable instance.
+#
+# Run top to bottom. Each request has an "Expect" comment with the status it must return.
+# Clients should follow `links` from responses; the literal paths here are for reading.
+
+@baseUrl = http://127.0.0.1:8080
+
+### 1. Entry document: start here
+# Expect: 200 OK. Its `links` give the notes and folders collection paths.
+GET {{baseUrl}}/api/
+Accept: application/json
+
+### 2. Follow the notes link from the entry document
+# Expect: 200 OK. Shows the note collection (may be empty on a new instance).
+GET {{baseUrl}}/api/v1/notes
+Accept: application/json
+
+### 3. Liveness probe
+# Expect: 200 OK. Answers whether the process is running.
+GET {{baseUrl}}/health/live
+
+### 4. Readiness probe
+# Expect: 200 OK. Returns 503 while starting, or when storage is unavailable.
+GET {{baseUrl}}/health/ready

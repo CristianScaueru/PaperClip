@@ -189,6 +189,14 @@ Tests: `python -m unittest tests.test_integration_client` runs the client agains
 API in-process, with injected gateway errors and dropped responses, plus one real-socket
 round trip.
 
+## Request examples
+
+`examples/http/` holds one `.http` file per group of calls: discovery, notes, folders,
+search and paging, and errors. Each request states the status it must return. Open them
+in VS Code with the REST Client extension, or run them from the command line with
+`python3 examples/http/run_examples.py --base-url URL`. They change data, so run them only
+against a disposable instance. See [the examples README](../../examples/http/README.md).
+
 ## Not covered here
 
 - Installation, Docker and Portainer: see [deployment](../deployment.md) and T18–T19.
