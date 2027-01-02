@@ -10,17 +10,6 @@ from .storage import Store
 from .app import App
 
 
-def block_new_handshakes(listener):
-    # listen() with a negative backlog makes the accept queue count as full on Linux, so the
-    # kernel stops completing new handshakes. Connections already queued stay queued and are
-    # taken below. Best effort: other platforms keep the plain drain-then-close path.
-    try:
-        import ctypes
-        ctypes.CDLL(None, use_errno=True).listen(listener.fileno(), -1)
-    except (OSError, AttributeError):
-        pass
-
-
 def startup_reason(exc):
     # One line, no traceback. Only our own RuntimeError texts are shown; they name no storage paths.
     if isinstance(exc, RuntimeError):
@@ -120,7 +109,6 @@ def main():
                 listener = server.socket
                 server.del_channel(server._map)  # listener only; the wake-up trigger stays open
                 listening = False
-                block_new_handshakes(listener)
                 for _ in range(1024):
                     if not select.select([listener], [], [], 0)[0]:
                         break
