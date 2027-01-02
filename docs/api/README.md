@@ -168,7 +168,7 @@ client = PaperClip("http://localhost:8080/api/")       # discovery happens here
 folder = client.create_folder("Inbox")
 note = client.create_note("Straße", "first draft", folder_id=folder.id)
 note = client.update_note(note, "Plan", "second draft")  # uses the fresh ETag
-for item in client.iter_items(client.search("STRASSE")):  # follows `next` links
+for item in client.iter_items(client.search("second draft")):  # follows `next` links; matches the body
     print(item["id"])
 ```
 
