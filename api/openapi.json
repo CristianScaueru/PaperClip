@@ -958,7 +958,7 @@
         "description": "Exactly one strong ETag, copied from the last read or write of this resource. Missing returns 428; a stale value returns 412.",
         "schema": {
           "type": "string",
-          "pattern": "^\\\"[^\\\"\\\\s,]+\\\"$"
+          "pattern": "^\"[^\"\\s,]+\"$"
         }
       },
       "IdempotencyKey": {
