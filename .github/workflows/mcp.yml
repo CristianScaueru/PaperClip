@@ -49,6 +49,10 @@ jobs:
         run: python -m unittest -v tests.started_api_check
       - name: Setup page states the required facts and its sample configuration has the right shape
         run: python3 -I tests/docs/check_mcp_setup.py
+      - name: Acceptance verification with the MCP Python SDK client (LOC-94, slice 9C; prints a verdict per criterion)
+        # Starts its own app on a loopback port and the server with the documented command. Verdicts are printed,
+        # not gated: a FAIL is a finding for the slice named in the report. Run with --strict to make FAIL fail.
+        run: python3 -I tests/mcp_acceptance/verify_mcp.py
       - name: Show app log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/mcp-server.log" || true
