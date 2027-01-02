@@ -27,7 +27,7 @@ built-in authentication.
 | React/TypeScript web module; no browser persistence | offline write queues, browser draft recovery | Conforms. The web module stores no drafts. Unsaved edits are held in memory only, and a reload discards them. |
 | No built-in auth; API at `/api/` on the same origin | built-in authentication | Conforms. Access control is left to the network or reverse proxy, as [self-hosting](../self-hosting.md) states. |
 | Public origin and CORS allow-list configured by environment | built-in authentication, connectors | Conforms. It restricts browser origins only. It is not a user identity mechanism. |
-| Registry `ghcr.io/…` proposed, manual release | provider-specific connectors | Conforms as a proposal. Nothing is published, and the licence remains a maintainer decision. |
+| Registry `ghcr.io/…` proposed, manual release | provider-specific connectors | Conforms as a proposal. Nothing is published. The licence is chosen: MIT, in `LICENSE` (committed in `f692215`). |
 | Portainer CE stack template as the one-button target | connectors, webhooks | Conforms. The stack is a deployment file. It adds no webhook or connector. |
 | One API process over plain HTTP request/response (Waitress WSGI); no push channel, no WebSocket or server-sent events | real-time collaboration | Conforms. Clients read and write by request only, with no live sync, presence or broadcast. Concurrent writers are detected by conditional writes (T09), not merged live. |
 
@@ -40,6 +40,6 @@ exclusions imply and that must appear in operator documentation, not features to
 2. One instance only. A restart or replacement causes downtime; there is no failover.
 3. No built-in authentication. Exposing the port without a reverse proxy exposes the notes.
 
-Items still open, not resolved by this review: the release licence, the registry owner,
+Items still open, not resolved by this review: the registry owner,
 digest pinning and the capacity and Docker or Portainer version qualification. The
 [support matrix](../support-matrix.md) lists them as not yet verified.

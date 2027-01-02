@@ -26,6 +26,7 @@ and its result is recorded; anything else is listed as not verified.
 - Backup and restore; retained volumes are not backups.
 - High availability, replication and more than one instance per database.
 - Any database other than the bundled SQLite file.
+- Production use of the local Docker Compose stack (`compose.yaml`). It is for local use and testing only; the production path is the Portainer CE stack template in `deploy/portainer/`.
 
 See [scope review](decisions/0002-scope-review.md) for how the decisions were checked
 against these exclusions.

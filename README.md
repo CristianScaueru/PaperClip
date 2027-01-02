@@ -28,12 +28,14 @@ You need only [Docker](https://docs.docker.com/get-docker/) with Compose (Docker
 
 ```sh
 docker compose up --build                              # start the app; open http://localhost:8080
-docker compose --profile api-tests run --rm api-tests  # run the Python API tests
-docker compose --profile e2e run --rm e2e              # run the Chromium browser tests
+docker compose --profile api-tests run --rm api-tests  # run every test in tests/ as CI does (API, acceptance, client, lifecycle)
+docker compose --profile e2e run --rm e2e              # run the Chromium browser tests against a separate test app
+docker compose --profile e2e rm -sf app-e2e && docker volume rm paperclip-local_e2e-data   # discard the test app and its data
 ```
 
 - Open the app at exactly `http://localhost:8080`. Saves are refused from any other address (for example `127.0.0.1`).
 - Notes are kept in the Compose volume `paperclip-local_notes-data` across `docker compose down` and `docker compose up`. `docker compose down -v` deletes them.
+- The test commands never write to `paperclip-local_notes-data`. The browser tests use their own `app-e2e` instance, whose notes live in the separate volume `paperclip-local_e2e-data`. That volume is discarded by the command above. If you run the browser tests again without discarding it first, they reuse the same instance and its notes.
 - The app is published on `127.0.0.1` only and has no authentication. The stack is for local use and testing; production deployment is described in the [operator deployment guide](docs/deployment.md). The stack itself is in [`compose.yaml`](compose.yaml).
 
 The [operator deployment guide](docs/deployment.md) is not yet qualified, so its steps are not a tested installation procedure. Developer checks are the commands in `.github/workflows/ci.yml`. Remaining technology and release decisions are listed in the [product definition](docs/README.md#remaining-decisions-and-implementation-gates).
@@ -41,6 +43,29 @@ The [operator deployment guide](docs/deployment.md) is not yet qualified, so its
 ## Contributing
 
 Ideas and contributions are welcome through repository issues and pull requests. Keep proposals focused on simple note-taking and practical self-hosting.
+
+### Checks
+
+These are the Python commands that the `api` and `repository-checks` jobs in CI run (`.github/workflows/ci.yml`). Both jobs install only the pinned `requirements.txt` (`waitress==3.0.2`) and nothing else. Python 3.11 is the reference version. The web build and the Compose stack have their own jobs in the same file and are not covered by this sentence.
+
+```bash
+python -m pip install -r requirements.txt
+python -m compileall -q api tests
+python -m unittest discover -s tests -v            # full suite
+bash tests/container/process_lifecycle.sh python    # production path without Docker
+python3 tests/docs/check_links.py
+python3 tests/deployment/check_stack.py
+```
+
+The full suite runs the whole `tests/` directory. CI's `api` job excludes one strict shutdown test, which runs in its own job (`t17-strict-shutdown`) while its tracking issue is open.
+
+With Docker, the image checks and the documented client examples run against a built image:
+
+```bash
+docker build -t paperclip:local .
+bash tests/container/image_checks.sh paperclip:local
+bash tests/container/client_examples.sh paperclip:local /tmp/paperclip-client-examples
+```
 
 ## License
 

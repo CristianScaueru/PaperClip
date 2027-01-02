@@ -28,7 +28,7 @@ normative; this record resolves their previously undecided implementation choice
   1,000 notes <=10 KiB, five clients. This is not a supported capacity claim.
 - Registry: proposed ghcr.io/cristianscaueru/paperclip, manually dispatched release
   after qualification. No publication or licensing inferred from implementation.
-  Maintainer owns license selection before release. Container digest pinning,
+  Licence chosen: MIT (`LICENSE`, committed in `f692215`). Container digest pinning,
   Portainer deployment, fault/restart budgets remain release gates until verified.
 
 Sources: [sqlite3 transaction control](https://docs.python.org/3.11/library/sqlite3.html#transaction-control),
