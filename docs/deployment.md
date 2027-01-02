@@ -113,6 +113,10 @@ Changing the port binding alone is not enough, because saves are checked against
 
 Then open that same address from every browser, including one on the Docker host. The documented browser address in section 3 applies only to the default stack. Once you change `PAPERCLIP_PUBLIC_ORIGIN`, the address you type is the new one. Browsers on the LAN that use a different address will not be able to save.
 
+### Running the API on a host process (no container)
+
+`python -m api serve` listens on `127.0.0.1` only, whatever port it uses. Another machine cannot reach it until you choose otherwise. To listen on all interfaces, pass `--host 0.0.0.0`. To listen on one private interface, pass that interface's address, for example `--host 192.168.1.20`. Either choice exposes the unauthenticated API on that network, so make it deliberately, and set `PAPERCLIP_PUBLIC_ORIGIN` to the address browsers will type, as above. The container image already passes `--host 0.0.0.0` so that the published port reaches the process; the stack's `127.0.0.1:8080:8080` binding is what keeps it off the LAN.
+
 ## 8. Logs and the running version
 
 ### Logs

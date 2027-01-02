@@ -23,6 +23,9 @@ def main():
     parser.add_argument('--data', default=os.environ.get('PAPERCLIP_DATA_DIR', '/data'))
     parser.add_argument('--assets', default=os.environ.get('PAPERCLIP_WEB_DIR', 'web/dist'))
     parser.add_argument('--port', type=int, default=8080)
+    # Loopback unless the operator names another address on purpose (for example 0.0.0.0
+    # for all interfaces, or a LAN interface address). The app has no authentication.
+    parser.add_argument('--host', default='127.0.0.1')
     args = parser.parse_args()
     store = Store(args.data)
     if args.command == 'init':
@@ -43,7 +46,7 @@ def main():
                   filter(None, os.environ.get('PAPERCLIP_CORS_ALLOWED_ORIGINS', '').split(',')))
         if not app.ready():
             raise RuntimeError('Readiness failed: ' + app.probe_code)
-        server = create_server(app, host='0.0.0.0', port=args.port, threads=8,
+        server = create_server(app, host=args.host, port=args.port, threads=8,
                                max_request_body_size=2_097_153, channel_timeout=10,
                                ident='PaperClip', expose_tracebacks=False)
     except Exception as exc:
