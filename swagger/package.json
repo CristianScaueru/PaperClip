@@ -1,0 +1,9 @@
+{
+  "name": "paperclip-swagger-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Swagger UI files bundled into the image for /api/docs. Build with swagger/build.sh.",
+  "dependencies": {
+    "swagger-ui-dist": "5.36.0"
+  }
+}
