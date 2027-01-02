@@ -423,3 +423,54 @@ test('O13 a stale delete is refused with 412 and the newer content survives for 
   expect(server.status).toBe(200);
   expect(server.body.content).toBe('newer content from elsewhere');
 });
+
+test('LOC-48 O3 Back to a folder entry shows the folder name it has now after a rename, not the name it had when the entry was made', async ({page, request}) => {
+  const folder = await createFolderApi(request, unique('History before rename'));
+  const renamed = unique('History after rename');
+  const noteTitle = unique('History note');
+  await createNoteApi(request, noteTitle, 'body', folder.id);
+  await page.goto(`/?folder=${folder.id}`);
+  await expect(h1(page, folder.name)).toBeVisible();
+  await page.getByRole('button', {name: `Rename ${folder.name}`, exact: true}).click();
+  await page.getByLabel('Folder name').fill(renamed);
+  await dialog(page).getByRole('button', {name: 'Rename folder', exact: true}).click();
+  await expect(h1(page, renamed)).toBeVisible();
+  // Open a note from the renamed folder, then go Back to the folder entry that was made before the rename.
+  await page.locator('.note-card').filter({hasText: noteTitle}).click();
+  await expect(title(page)).toHaveValue(noteTitle);
+  await page.goBack();
+  await expect(page).toHaveURL(new RegExp(`folder=${folder.id}$`));
+  await expect(h1(page, renamed)).toBeVisible();
+  await expect(h1(page, folder.name)).toHaveCount(0);
+});
+
+test('LOC-48 O4 Back to the list keeps the Load more position even when an earlier list reload is still in flight', async ({page, request}) => {
+  const token = unique('Held reload');
+  await Promise.all(Array.from({length: 52}, (_, i) => createNoteApi(request, `${token} ${i}`, 'held body')));
+  await page.goto('/');
+  await searchFor(page, token);
+  await expect(page.locator('.note-card')).toHaveCount(50);
+  await page.getByRole('button', {name: 'Load more', exact: true}).click();
+  await expect(page.locator('.note-card')).toHaveCount(52);
+  // Hold the next list response: the reload after a save stays in flight while the user returns to the list.
+  let holdNext = false; let release: (() => void) | undefined;
+  await page.route(/\/api\/v1\/search(\?.*)?$/, async route => {
+    if (route.request().method() !== 'GET' || !holdNext) return route.continue();
+    holdNext = false;
+    const response = await route.fetch();
+    await new Promise<void>(resolve => {release = resolve;});
+    await route.fulfill({response});
+  });
+  await page.locator('.note-card').first().click();
+  await expect(title(page)).toBeVisible();
+  await source(page).fill('held body edited');
+  holdNext = true;
+  await page.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(page.getByText(/^Saved at /)).toBeVisible();
+  await page.getByRole('button', {name: /Back to results/}).click();
+  try {
+    await expect(page.locator('.note-card')).toHaveCount(52);
+  } finally {
+    release?.();
+  }
+});
