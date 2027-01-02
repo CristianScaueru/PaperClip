@@ -12,6 +12,7 @@
 @baseUrl = http://127.0.0.1:8080
 
 ### 1. Create a folder to move the note into
+# Operation: createFolder
 # @name createFolder
 # Expect: 201 Created. Response has `id`, `ETag` and `links`.
 POST {{baseUrl}}/api/v1/folders
@@ -24,6 +25,7 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 2. Create a note
+# Operation: createNote
 # @name createNote
 # Expect: 201 Created. Response has `id` and `ETag`.
 POST {{baseUrl}}/api/v1/notes
@@ -38,24 +40,28 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 3. Read the note to get its current ETag
+# Operation: getNote
 # @name getNote
 # Expect: 200 OK. The ETag in this response is used as If-Match for the next write.
 GET {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
 Accept: application/json
 
 ### 3a. Open the note's plain-text view (for people, not an integration)
+# Operation: viewNotePlain
 # @name viewPlain
 # Expect: 200 OK. Content-Type text/plain; charset=utf-8, and the body is the saved Markdown exactly as stored.
 GET {{baseUrl}}{{createNote.response.body.$.links[?(@.rel=='view-plain')].href}}
 Accept: text/plain
 
 ### 3b. Open the note's view page (for people, not an integration)
+# Operation: viewNote
 # @name viewPage
 # Expect: 200 OK. Content-Type text/html: the web app shell, which then shows only the rendered note.
 GET {{baseUrl}}{{createNote.response.body.$.links[?(@.rel=='view')].href}}
 Accept: text/html
 
 ### 4. Edit the note
+# Operation: updateNote
 # @name editNote
 # Expect: 200 OK. Returns a new ETag for step 5.
 PUT {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
@@ -69,6 +75,7 @@ If-Match: {{getNote.response.headers.ETag}}
 }
 
 ### 5. Move the note into the folder
+# Operation: moveNote
 # @name moveNote
 # Expect: 200 OK. Returns a new ETag for step 6.
 PUT {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}/folder
@@ -81,18 +88,21 @@ If-Match: {{editNote.response.headers.ETag}}
 }
 
 ### 6. Delete the note (permanent; cannot be undone)
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
 Accept: application/json
 If-Match: {{moveNote.response.headers.ETag}}
 
 ### 7. Read the folder to get its current ETag
+# Operation: getFolder
 # @name getFolder
 # Expect: 200 OK.
 GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
 Accept: application/json
 
 ### 8. Delete the now-empty folder
+# Operation: deleteFolder
 # Expect: 204 No Content. A folder that still holds notes returns 409 (see 05-errors.http).
 DELETE {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
 Accept: application/json

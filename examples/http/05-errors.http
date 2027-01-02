@@ -15,6 +15,7 @@
 @baseUrl = http://127.0.0.1:8080
 
 ### Setup 1. Create a folder for the error cases
+# Operation: createFolder
 # @name errFolder
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/folders
@@ -27,6 +28,7 @@ Idempotency-Key: {{$guid}}
 }
 
 ### Setup 2. Create a note for the error cases
+# Operation: createNote
 # @name noteA
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/notes
@@ -41,6 +43,7 @@ Idempotency-Key: {{$guid}}
 }
 
 ### Setup 3. Create a note that will be deleted, so a later read is a 404
+# Operation: createNote
 # @name noteGone
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/notes
@@ -55,12 +58,14 @@ Idempotency-Key: {{$guid}}
 }
 
 ### Setup 4. Delete that note
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{noteGone.response.body.$.id}}
 Accept: application/json
 If-Match: {{noteGone.response.headers.ETag}}
 
 ### 400 invalid_request: malformed JSON (the body is cut off on purpose)
+# Operation: createNote
 # Expect: 400 Bad Request, code invalid_request.
 POST {{baseUrl}}/api/v1/notes
 Accept: application/json
@@ -70,11 +75,13 @@ Idempotency-Key: {{$guid}}
 {"title": "broken",
 
 ### 400 invalid_request: malformed query parameter
+# Operation: listNotes
 # Expect: 400 Bad Request, code invalid_request. `limit` must be 1 to 100.
 GET {{baseUrl}}/api/v1/notes?limit=0
 Accept: application/json
 
 ### 400 invalid_request: malformed If-Match header
+# Operation: updateNote
 # Expect: 400 Bad Request, code invalid_request. If-Match must be one strong ETag.
 PUT {{baseUrl}}/api/v1/notes/{{noteA.response.body.$.id}}
 Accept: application/json
@@ -87,32 +94,38 @@ If-Match: not-an-etag
 }
 
 ### 403 origin_not_allowed: a browser origin that is not configured
+# Operation: listNotes
 # Expect: 403 Forbidden, code origin_not_allowed.
 GET {{baseUrl}}/api/v1/notes
 Accept: application/json
 Origin: http://evil.example
 
 ### 404 not_found: a note that was deleted in setup 4
+# Operation: getNote
 # Expect: 404 Not Found, code not_found. The body links back to the collection.
 GET {{baseUrl}}/api/v1/notes/{{noteGone.response.body.$.id}}
 Accept: application/json
 
 ### 404 not_found: a path that does not exist
+# Operation: none
 # Expect: 404 Not Found, code not_found.
 GET {{baseUrl}}/api/v1/no-such-resource
 Accept: application/json
 
 ### 405 method_not_allowed: DELETE on a collection
+# Operation: none
 # Expect: 405 Method Not Allowed, code method_not_allowed. The Allow header lists GET, POST, OPTIONS.
 DELETE {{baseUrl}}/api/v1/notes
 Accept: application/json
 
 ### 406 not_acceptable: the client asks for HTML
+# Operation: listNotes
 # Expect: 406 Not Acceptable, code not_acceptable.
 GET {{baseUrl}}/api/v1/notes
 Accept: text/html
 
 ### 409 idempotency_conflict: the same key with a different body
+# Operation: createNote
 # Expect: 201 Created on the first request (the note is replayed on later runs).
 # Expect on the second request: 409 Conflict, code idempotency_conflict.
 # The first request creates one note titled "Idempotency example" the first time this file runs;
@@ -129,6 +142,7 @@ Idempotency-Key: errors-example-key-0001
 }
 
 ### 409 idempotency_conflict (continued): same key, different body
+# Operation: createNote
 # Expect: 409 Conflict, code idempotency_conflict.
 POST {{baseUrl}}/api/v1/notes
 Accept: application/json
@@ -142,6 +156,7 @@ Idempotency-Key: errors-example-key-0001
 }
 
 ### 409 folder_name_conflict: the same folder name, in different case
+# Operation: createFolder
 # Expect: 409 Conflict, code folder_name_conflict. Names are unique case-insensitively.
 POST {{baseUrl}}/api/v1/folders
 Accept: application/json
@@ -153,6 +168,7 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 409 folder_not_empty: setup, put a note in the folder
+# Operation: createNote
 # @name noteInFolder
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/notes
@@ -167,18 +183,21 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 409 folder_not_empty: try to delete the folder that still holds a note
+# Operation: deleteFolder
 # Expect: 409 Conflict, code folder_not_empty. Move or delete its notes first.
 DELETE {{baseUrl}}/api/v1/folders/{{errFolder.response.body.$.id}}
 Accept: application/json
 If-Match: {{errFolder.response.headers.ETag}}
 
 ### 412 revision_conflict: setup, read the note and edit it once (succeeds)
+# Operation: getNote
 # @name getNoteA
 # Expect: 200 OK.
 GET {{baseUrl}}/api/v1/notes/{{noteA.response.body.$.id}}
 Accept: application/json
 
 ### 412 revision_conflict: first edit with the current ETag
+# Operation: updateNote
 # @name editNoteA
 # Expect: 200 OK. The ETag from getNoteA is now stale.
 PUT {{baseUrl}}/api/v1/notes/{{noteA.response.body.$.id}}
@@ -192,6 +211,7 @@ If-Match: {{getNoteA.response.headers.ETag}}
 }
 
 ### 412 revision_conflict: second edit with the stale ETag
+# Operation: updateNote
 # Expect: 412 Precondition Failed, code revision_conflict. Read the saved note and review it first.
 PUT {{baseUrl}}/api/v1/notes/{{noteA.response.body.$.id}}
 Accept: application/json
@@ -204,6 +224,7 @@ If-Match: {{getNoteA.response.headers.ETag}}
 }
 
 ### 415 unsupported_media_type: the body is not JSON
+# Operation: createNote
 # Expect: 415 Unsupported Media Type, code unsupported_media_type.
 POST {{baseUrl}}/api/v1/notes
 Accept: application/json
@@ -213,6 +234,7 @@ Idempotency-Key: {{$guid}}
 title is not JSON
 
 ### 422 validation_failed: a title with a line break
+# Operation: createNote
 # Expect: 422 Unprocessable Entity, code validation_failed. errors[] names /title.
 POST {{baseUrl}}/api/v1/notes
 Accept: application/json
@@ -226,6 +248,7 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 428 precondition_required: an edit with no If-Match header
+# Operation: updateNote
 # Expect: 428 Precondition Required, code precondition_required.
 PUT {{baseUrl}}/api/v1/notes/{{noteA.response.body.$.id}}
 Accept: application/json
@@ -237,24 +260,28 @@ Content-Type: application/json
 }
 
 ### Cleanup 1. Delete the setup note (If-Match from the last successful edit)
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{noteA.response.body.$.id}}
 Accept: application/json
 If-Match: {{editNoteA.response.headers.ETag}}
 
 ### Cleanup 2. Delete the note in the folder
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{noteInFolder.response.body.$.id}}
 Accept: application/json
 If-Match: {{noteInFolder.response.headers.ETag}}
 
 ### Cleanup 3. Read the folder again to get its current ETag
+# Operation: getFolder
 # @name getErrFolderAgain
 # Expect: 200 OK.
 GET {{baseUrl}}/api/v1/folders/{{errFolder.response.body.$.id}}
 Accept: application/json
 
 ### Cleanup 4. Delete the folder, now empty
+# Operation: deleteFolder
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/folders/{{errFolder.response.body.$.id}}
 Accept: application/json

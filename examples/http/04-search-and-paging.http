@@ -12,6 +12,7 @@
 @searchTag = search-example-4f9c2a7e
 
 ### 1. Create the first note with the tag
+# Operation: createNote
 # @name noteA
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/notes
@@ -26,6 +27,7 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 2. Create the second note with the tag
+# Operation: createNote
 # @name noteB
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/notes
@@ -40,6 +42,7 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 3. Create the third note with the tag
+# Operation: createNote
 # @name noteC
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/notes
@@ -54,39 +57,46 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 4. Search for the tag, first page of two
+# Operation: searchNotes
 # @name searchFirstPage
 # Expect: 200 OK. Three notes match, so the `links` array contains a `next` link.
 GET {{baseUrl}}/api/v1/search?q={{searchTag}}&limit=2
 Accept: application/json
 
 ### 5. Follow the next link to the second page
+# Operation: searchNotes
 # Expect: 200 OK. Shows the remaining match.
 GET {{baseUrl}}{{searchFirstPage.response.body.$.links[?(@.rel=='next')].href}}
 Accept: application/json
 
 ### 6. Search the unfiled notes
+# Operation: searchNotes
 # Expect: 200 OK. Lists notes with no folder, including the three above.
 GET {{baseUrl}}/api/v1/search?scope=unfiled&limit=5
 Accept: application/json
 
 ### 7. Search for text that matches nothing
+# Operation: searchNotes
 # Expect: 200 OK with an empty `items` array.
 GET {{baseUrl}}/api/v1/search?q=no-note-has-this-text-8d1e
 Accept: application/json
 
 ### 8. Delete note A (If-Match from step 1)
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{noteA.response.body.$.id}}
 Accept: application/json
 If-Match: {{noteA.response.headers.ETag}}
 
 ### 9. Delete note B (If-Match from step 2)
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{noteB.response.body.$.id}}
 Accept: application/json
 If-Match: {{noteB.response.headers.ETag}}
 
 ### 10. Delete note C (If-Match from step 3)
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{noteC.response.body.$.id}}
 Accept: application/json

@@ -25,8 +25,25 @@ folder paths by hand.
 | `create-folder` | POST | `/api/v1/folders` | Create a folder (keyed) |
 | `search` | GET | `/api/v1/search` | Literal search across notes |
 | `unfiled` | GET | `/api/v1/search?scope=unfiled` | Notes without a folder |
+| `service-desc` | GET | `/api/openapi.json` | The OpenAPI 3.1 description of this API |
+| `service-doc` | GET | `/api/docs` | A page that links to the description |
 
 `apiVersion` is `"1"`. The entry document contains no data, so it is safe to poll.
+
+## Machine-readable description
+
+`GET /api/openapi.json` returns the OpenAPI 3.1 document for version 1 of the API. Its
+description tells clients to start at `/api/` and follow `links`: the paths it lists are there
+so that people and tools can see what exists, not so that clients can build URLs by hand.
+`GET /api/docs` is a page that links to the document. In this version the page is static; a
+Swagger UI page replaces it in a later slice.
+
+The document is hand-written in `api/openapi.json`. `tests/test_openapi.py` keeps it in step with
+the app. It validates the document against OpenAPI 3.1, compares its paths and methods with the
+route table (`api/app.py`, plus the routes in `api/openapi.py`), checks real responses against it,
+and checks that every operation has an example in `examples/http/`. The validator and schema
+packages are test-only and listed in `requirements-test.txt`; CI installs them and does not skip
+these tests.
 
 ## Resources
 

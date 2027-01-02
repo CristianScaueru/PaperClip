@@ -50,6 +50,8 @@ These are contract-defined relation names. Links describe available operations, 
 | Resource | Method | Successful response |
 | --- | --- | --- |
 | `/api/` | GET | `200`, discovery |
+| `/api/openapi.json` | GET | `200`, OpenAPI 3.1 description (`service-desc` link) |
+| `/api/docs` | GET | `200`, HTML page linking to the description (`service-doc` link) |
 | `/api/v1/notes?limit=50` | GET | `200`, paginated summaries |
 | `/api/v1/notes` | POST | `201`, full note, `Location` and `ETag` |
 | `/api/v1/notes/{id}` | GET | `200`, full note and `ETag` |
