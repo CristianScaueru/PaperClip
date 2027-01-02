@@ -8,10 +8,14 @@
 #
 # Commands (run from the repository root; Docker is the only requirement):
 #   docker compose up --build                                   # start the app at http://localhost:8080
-#   docker compose --profile api-tests run --rm api-tests       # Python API tests
-#   docker compose --profile e2e run --rm e2e                   # Chromium browser tests
+#   docker compose --profile api-tests run --rm api-tests       # API, acceptance, client and lifecycle tests (as CI)
+#   docker compose --profile e2e run --rm e2e                   # Chromium browser tests, against app-e2e
+#   docker compose --profile e2e rm -sf app-e2e                 # stop and discard the browser-test app
 #   docker compose down                                         # stop; notes are kept
 #   docker compose down -v                                      # stop AND delete all local notes
+#
+# The test services never touch notes-data. The browser tests run against app-e2e, which keeps
+# its data in memory (tmpfs) and is not published on the host, so its notes are discarded.
 #
 # Security: the app is published on 127.0.0.1 only. There is no built-in authentication.
 name: paperclip-local
@@ -59,8 +63,11 @@ services:
       # any other browser origin with 403. Keep this in step with README.md and docs/deployment.md.
       PAPERCLIP_PUBLIC_ORIGIN: http://localhost:8080
 
-  # Python API tests. The runtime image does not contain tests/, so the repository is mounted
-  # read-only on the same Python 3.11 base image the Dockerfile uses.
+  # Python tests, run as CI runs them: the whole tests/ directory (the strict T17 shutdown test
+  # runs in its own step, as in CI job t17-strict-shutdown), then the Waitress lifecycle script.
+  # The runtime image does not contain tests/, so the repository is mounted read-only on the
+  # same Python 3.11 base image the Dockerfile uses. Bytecode goes to /tmp, not the mount.
+  # The services use no volume of the app stack, so they never write to notes-data.
   api-tests:
     profiles: ["api-tests"]
     image: python:3.11-slim@sha256:460ebf263e489b10d56154d7e3f4380623a3dbbb28c1c71d49a0a9766864801d
@@ -69,24 +76,53 @@ services:
       PIP_NO_CACHE_DIR: "1"
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
       PYTHONDONTWRITEBYTECODE: "1"
+      PYTHONPYCACHEPREFIX: /tmp/pycache
     volumes:
       - .:/src:ro
     command:
       - sh
       - -c
-      - python -m pip install -r requirements.txt && python -m unittest tests.test_api -v
+      - |
+        set -e
+        apt-get update -qq && apt-get install -y -qq --no-install-recommends curl > /dev/null
+        python -m pip install -r requirements.txt
+        python -m compileall -q api tests
+        python tests/run_api_suite.py
+        bash tests/container/process_lifecycle.sh python
+        # Allowed to fail while LOC-20 is open, as CI job t17-strict-shutdown (continue-on-error).
+        python -m unittest -v tests.test_task_acceptance.T17Shutdown.test_T17_new_writes_during_shutdown_receive_503_not_connection_refused || echo "WARNING: strict T17 failed; allowed while LOC-20 is open"
+
+  # Browser-test app. It is a second instance of the same image with its own in-memory /data
+  # (tmpfs), so Playwright's notes and folders never reach notes-data. It initializes its own
+  # store on start and publishes no host port. Stop and discard it with
+  # `docker compose --profile e2e rm -sf app-e2e`. The init service above is not used for it.
+  app-e2e:
+    profiles: ["e2e"]
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: "no"
+    stop_grace_period: 30s
+    tmpfs:
+      - /data
+    environment:
+      PAPERCLIP_PUBLIC_ORIGIN: http://localhost:8080
+    command:
+      - sh
+      - -c
+      - python -m api init && exec python -m api serve --host 0.0.0.0
 
   # Chromium browser tests (web/tests, web/playwright.config.ts), pinned to the
   # @playwright/test version in web/package-lock.json (1.66.1). The config already targets
-  # http://localhost:8080. This service joins the app's network namespace, so inside this
-  # container localhost:8080 is the app and the browser origin equals PAPERCLIP_PUBLIC_ORIGIN.
-  # No allowed-origin setting is needed and no test or config is changed.
+  # http://localhost:8080. This service joins app-e2e's network namespace, so inside this
+  # container localhost:8080 is the browser-test app and the browser origin equals
+  # PAPERCLIP_PUBLIC_ORIGIN. No allowed-origin setting is needed and no test or config is changed.
   e2e:
     profiles: ["e2e"]
     image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
-    network_mode: "service:app"
+    network_mode: "service:app-e2e"
     depends_on:
-      app:
+      app-e2e:
         condition: service_healthy
     working_dir: /work/web
     environment:
