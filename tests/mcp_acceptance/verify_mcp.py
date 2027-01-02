@@ -580,9 +580,16 @@ async def criterion_10(ctx, v):
     """The notes app image and requirements.txt are unchanged by the MCP packaging."""
     checks, evidence = [], []
     requirements = (ROOT / 'requirements.txt').read_text(encoding='utf-8').split()
-    checks.append(('requirements.txt lists only the app dependency (waitress)',
-                   [line for line in requirements if line and not line.startswith('#')] == ['waitress==3.0.2'],
-                   ' '.join(requirements)))
+    # LOC-80 added pinned OpenTelemetry packages to the app, so the exact list changed. What this
+    # criterion guards is that the MCP server's own dependencies never enter the app image.
+    def names(lines):
+        return {line.strip().split('==')[0].lower() for line in lines
+                if line.strip() and not line.strip().startswith('#')}
+    app_deps = names(requirements)
+    mcp_deps = names((ROOT / 'mcp_server' / 'requirements.txt').read_text(encoding='utf-8').splitlines())
+    checks.append(('requirements.txt keeps the app dependency (waitress) and no MCP server dependency',
+                   'waitress' in app_deps and not app_deps & mcp_deps,
+                   ' '.join(requirements) + f' | MCP server dependencies: {sorted(mcp_deps)}'))
     dockerfile = (ROOT / 'Dockerfile').read_text(encoding='utf-8')
     checks.append(('the image does not copy the MCP server folder', 'mcp_server' not in dockerfile,
                    'Dockerfile mentions mcp_server' if 'mcp_server' in dockerfile else 'not mentioned'))
