@@ -9,6 +9,7 @@ from pathlib import Path
 from . import support  # noqa: F401  (puts the repository root and mcp_server on sys.path)
 from mcp import Client
 
+from api.openapi import document_bytes
 from paperclip_mcp.server import build_server
 from paperclip_mcp.tools import (DELETE, NO_TOOL_OPERATIONS, READ, SPECS, WRITE, NotesTools, Session,
                                  offered_specs)
@@ -35,7 +36,7 @@ def listed_tools(read_only=False, enable_delete=False):
 class CatalogueTests(unittest.TestCase):
 
     def test_every_api_operation_has_a_tool_except_the_excluded_ones(self):
-        document = json.loads((ROOT / 'api' / 'openapi.json').read_bytes())
+        document = json.loads(document_bytes())  # generated from the API code, as served
         operations = {op['operationId'] for item in document['paths'].values()
                       for method, op in item.items() if method in ('get', 'put', 'post', 'delete')}
         covered = {spec.operation for spec in SPECS}

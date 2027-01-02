@@ -43,7 +43,9 @@ each feature is accepted by name, with its limits, and each slice stays inside i
 9. **Feature 5:** a written guideline of our own for the current look (design tokens and WCAG 2.2 AA).
    Atomic Design for shared components, with feature folders above them. No visual redesign.
 10. **Feature 6:** Swagger UI is served inside the app at `/api/docs`, with a relaxed security header on
-    that page only. "Try it out" is off.
+    that page only. "Try it out" is off. *Amended 2027-01-02 (LOC-144, the user's choice):* "Try it
+    out" is on, and the OpenAPI description is generated from the API code rather than written by
+    hand. The API stays on its own WSGI code (no framework migration). See docs/api/README.md.
 11. **Feature 7:** the GitHub-style shortcut set from the analysis. Headings are buttons only. No
     Ctrl+Alt shortcuts.
 12. **Feature 8:** the addresses are `/notes/{id}/view` and `/notes/{id}/view/plain`. The plain

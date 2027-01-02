@@ -26,7 +26,7 @@ folder paths by hand.
 | `search` | GET | `/api/v1/search` | Literal search across notes |
 | `unfiled` | GET | `/api/v1/search?scope=unfiled` | Notes without a folder |
 | `service-desc` | GET | `/api/openapi.json` | The OpenAPI 3.1 description of this API |
-| `service-doc` | GET | `/api/docs` | A page that links to the description |
+| `service-doc` | GET | `/api/docs` | A Swagger UI page for the description, with "Try it out" |
 
 `apiVersion` is `"1"`. The entry document contains no data, so it is safe to poll.
 
@@ -35,10 +35,31 @@ folder paths by hand.
 `GET /api/openapi.json` returns the OpenAPI 3.1 document for version 1 of the API. Its
 description tells clients to start at `/api/` and follow `links`: the paths it lists are there
 so that people and tools can see what exists, not so that clients can build URLs by hand.
-`GET /api/docs` is a read-only Swagger UI page that renders the document. It is served by the app
+`GET /api/docs` is a Swagger UI page that renders the document. It is served by the app
 from files bundled in the image (`web/dist/swagger-ui/`), so it needs no other origin or container.
-"Try it out" is off for every operation: the page only reads the description. To call the API, use
-the examples in `examples/http/`.
+
+"Try it out" is on for every operation. Each request goes to the same instance that serves the
+page, and it reads and changes your real notes. Nothing is simulated. The page asks for the headers that
+the API requires before it sends a request:
+
+- **Create** (POST) needs an `Idempotency-Key`: 16 to 128 characters from `A-Z a-z 0-9 _ -`. Type a new
+  key for each new note or folder. Sending the same key and body again returns the first result and
+  creates nothing new.
+- **Edit, move, rename and delete** (PUT and DELETE) need `If-Match`. Copy the `ETag` response header
+  from the last read or write of that resource, including the double quotes, for example
+  `"n_0123…-r1"`. A stale value returns `412`; a missing one returns `428`.
+
+For example, to create, edit and delete a note: run *Create a note* with a new key, copy the `ETag`
+from the response headers and the `id` from the body, run *Edit a note* with that id and ETag, copy the
+new `ETag`, then run *Delete a note* with it.
+
+The page adds no access control. The API has no login, so anyone who can open `/api/docs` could already
+send the same requests with `curl`; "Try it out" does not widen who can change notes. Restrict
+network access at the network or reverse-proxy layer, as for the rest of the API (see
+[self-hosting](../self-hosting.md)). Browser writes are checked against the configured origin: open the
+page at the address in `PAPERCLIP_PUBLIC_ORIGIN` (or one listed in `PAPERCLIP_CORS_ALLOWED_ORIGINS`), or
+writes from it return `403 origin_not_allowed`. The page sets `Accept: application/json` on its `/api`
+requests, because Swagger UI would otherwise ask only for `application/problem+json` on a delete.
 
 The page is the one exception to two rules. It answers `text/html` under `/api`, which the JSON-only
 rule would otherwise refuse (`api/app.py` exempts `/api/docs` by path). It also carries a relaxed
@@ -64,12 +85,26 @@ in `swagger/package.json` and `swagger/package-lock.json` (swagger-ui-dist 5.36.
 `LICENSE`). npm runs with `--ignore-scripts`. The relaxed header applies to `/api/docs` only; every other
 page keeps the strict header, and `tests/test_swagger_ui.py` checks both.
 
-The document is hand-written in `api/openapi.json`. `tests/test_openapi.py` keeps it in step with
-the app. It validates the document against OpenAPI 3.1, compares its paths and methods with the
-route table (`api/app.py`, plus the routes in `api/openapi.py`), checks real responses against it,
-and checks that every operation has an example in `examples/http/`. The validator and schema
-packages are test-only and listed in `requirements-test.txt`; CI installs them and does not skip
-these tests.
+The document is generated from the code by `api/openapi.py` when the service starts; there is no
+hand-written copy. Paths, methods, path and query parameters, the `If-Match` and `Idempotency-Key`
+headers, request bodies and responses come from the route table (`ROUTES`, `query_names` and
+`body_kind` in `api/app.py`). The limits come from the constants in `api/contract.py` that the
+validation code uses: 200 code points for a title or folder name, 1 MiB (1,048,576 bytes) of
+Markdown, 2 MiB (2,097,152 bytes) per request, page size 1 to 100, and the id, ETag and key patterns.
+Only the operation ids, tags and the sentences people read are kept by hand, in the `OPERATIONS`
+table next to the generator.
+
+Every served route needs an `OPERATIONS` entry, and every entry needs a served route. If they disagree,
+generation fails with the list of routes to fix. CI runs this as a drift check,
+`python -m api.openapi --check`, which also validates the document against OpenAPI 3.1. To read the
+document without starting the service, run `python -m api.openapi`.
+
+`tests/test_openapi.py` checks the generated document. It validates it against OpenAPI 3.1, compares
+its paths and methods with the route table (`api/app.py`, plus the routes in `api/openapi.py`),
+checks that adding a route or method without documentation fails generation, checks real responses
+against the document, and checks that every operation has an example in `examples/http/`. The
+validator and schema packages are test-only and listed in `requirements-test.txt`; CI installs them
+and does not skip these tests.
 
 ## Resources
 

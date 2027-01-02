@@ -11,8 +11,9 @@ import time
 from urllib.parse import parse_qs, urlencode, urlsplit
 import uuid
 from http import HTTPStatus
-from .contract import BODY_LIMIT, link, now, parse_json, precondition, representation, tag, validate
-from .openapi import DOCS_PATH, DOCUMENT_PATH
+from .contract import (BODY_LIMIT, CURSOR_MAX, IDEMPOTENCY_KEY_PATTERN, PAGE_DEFAULT, PAGE_MAX, PAGE_MIN,
+                       SEARCH_SCOPES, link, now, parse_json, precondition, representation, tag, validate)
+from .openapi import DOCS_PATH, DOCUMENT_PATH, document_bytes
 from .swagger import DOCS_CSP, DOCS_PAGE
 from .storage import Problem
 from .telemetry import Telemetry
@@ -30,13 +31,16 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none';
        "base-uri 'none'; frame-ancestors 'none'")
 
 
+ID_PATTERN = r'[a-zA-Z0-9_-]+'  # a resource id in a path
+
+
 class Route:
     """One row of the route table. `template` is the public path shape, where `{id}` is a resource id."""
     __slots__ = ('template', 'pattern', 'methods', 'handler', 'kind', 'sub')
 
     def __init__(self, template, methods, handler, kind=None, sub=None):
         self.template = template
-        self.pattern = re.compile(template.replace('{id}', r'([a-zA-Z0-9_-]+)'))
+        self.pattern = re.compile(template.replace('{id}', '(' + ID_PATTERN + ')'))
         self.methods = tuple(methods)
         self.handler = handler  # entry | search | collection | item | move | folder_notes
         self.kind, self.sub = kind, sub
@@ -44,6 +48,8 @@ class Route:
 
 # Every /api route, declared once. A path that matches no row is 404; a matched path whose method is
 # not in its row is 405 with that row's Allow header. Paths are matched in full, never by prefix.
+# api/openapi.py generates the published description from this table; a row without an entry in its
+# OPERATIONS table fails generation (and CI), so a route cannot ship undocumented.
 ROUTES = (
     Route('/api/', ('GET',), 'entry'),
     Route('/api/v1/search', ('GET',), 'search'),
@@ -55,6 +61,18 @@ ROUTES = (
     Route('/api/v1/folders/{id}/notes', ('GET',), 'folder_notes', kind='folders', sub='notes'),
 )
 LIST_HANDLERS = ('search', 'collection', 'folder_notes')
+
+
+def query_names(route, method):
+    """The query parameters this route accepts for this method; any other name is 400."""
+    if route.handler not in LIST_HANDLERS or method != 'GET':
+        return set()
+    return {'limit', 'cursor'} | ({'q', 'scope'} if route.handler == 'search' else set())
+
+
+def body_kind(route):
+    """The `validate` kind for a POST or PUT body on this route."""
+    return 'move' if route.sub == 'folder' else route.kind
 
 
 def match_route(path):
@@ -73,7 +91,7 @@ CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none';
 class App:
     def __init__(self, store, assets, public_origin='http://localhost:8080', cors=(), telemetry=None):
         self.store, self.assets = store, Path(assets).resolve()
-        self.openapi = (Path(__file__).resolve().parent / 'openapi.json').read_bytes()
+        self.openapi = document_bytes()  # generated from ROUTES and api/contract.py, see api/openapi.py
         self.origins = {origin(public_origin), *(origin(v) for v in cors)}
         self.stopping = threading.Event()
         self._idle = threading.Condition()
@@ -243,8 +261,7 @@ class App:
             raise Problem(400, 'invalid_request', 'Duplicate query parameters.')
         query = {k: v[0] for k, v in query.items()}
         is_list = route.handler in LIST_HANDLERS
-        allowed_query = {'limit', 'cursor'} | ({'q', 'scope'} if search else set()) if is_list and method == 'GET' else set()
-        if query.keys() - allowed_query:
+        if query.keys() - query_names(route, method):
             raise Problem(400, 'invalid_request', 'Unsupported query parameter.')
         if route.handler == 'entry':
             return 200, {'apiVersion': '1', 'links': [link('self', '/api/'),
@@ -273,7 +290,7 @@ class App:
                 raise Problem(413, 'body_too_large', 'Request exceeds 2 MiB.')
             raw = env['wsgi.input'].read(min(size, BODY_LIMIT + 1))
             data = parse_json(raw)
-            canonical = validate(data, 'move' if sub == 'folder' else kind, method == 'POST')
+            canonical = validate(data, body_kind(route), method == 'POST')
         else:
             canonical = None
         return self.store.write(lambda conn: self.mutate(conn, method, kind, resource_id, sub,
@@ -309,7 +326,7 @@ class App:
     def mutate(self, conn, method, kind, resource_id, sub, original, data, env):
         if method == 'POST':
             key = env.get('HTTP_IDEMPOTENCY_KEY', '')
-            if not re.fullmatch(r'[A-Za-z0-9_-]{16,128}', key):
+            if not re.fullmatch(IDEMPOTENCY_KEY_PATTERN, key):
                 raise Problem(400, 'invalid_request', 'Supply a 16–128 character Idempotency-Key.')
             equality = dict(original)
             if kind == 'notes':
@@ -373,13 +390,13 @@ class App:
 
     def listing(self, conn, path, query, kind, folder, search):
         try:
-            limit = int(query.get('limit', '50'))
-            if not 1 <= limit <= 100:
+            limit = int(query.get('limit', str(PAGE_DEFAULT)))
+            if not PAGE_MIN <= limit <= PAGE_MAX:
                 raise ValueError()
         except ValueError:
             raise Problem(400, 'invalid_request', 'Limit must be 1–100.') from None
-        q, scope = query.get('q', '').strip(), query.get('scope', 'all')
-        if scope not in ('all', 'unfiled'):
+        q, scope = query.get('q', '').strip(), query.get('scope', SEARCH_SCOPES[0])
+        if scope not in SEARCH_SCOPES:
             raise Problem(400, 'invalid_request', 'Invalid search scope.')
         table = 'notes' if search or folder else kind
         if folder:
@@ -399,7 +416,7 @@ class App:
         if 'cursor' in query:
             try:
                 raw = query['cursor']
-                if len(raw) > 8192:
+                if len(raw) > CURSOR_MAX:
                     raise ValueError()
                 cursor = json.loads(base64.urlsafe_b64decode(raw + '=' * (-len(raw) % 4)))
                 if cursor['context'] != context or not all(isinstance(cursor[k], str) for k in ('value', 'id')):

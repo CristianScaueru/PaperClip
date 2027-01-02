@@ -22,7 +22,12 @@ jobs:
           python-version: "3.11"
       - run: python -m pip install -r requirements.txt -r requirements-test.txt
       - run: python -m compileall -q api tests
-      - name: OpenAPI document - OpenAPI 3.1 validator, route-table comparison, contract and example tests
+      - name: OpenAPI drift check - generate the description from code; fails if a route is undocumented
+        # LOC-144: api/openapi.py builds /api/openapi.json from the route table and api/contract.py.
+        # This fails when a served route has no OPERATIONS entry (or an entry has no route), or when
+        # the generated document is not valid OpenAPI 3.1.
+        run: python -m api.openapi --check
+      - name: OpenAPI document - OpenAPI 3.1 validator, route-table comparison, generator, contract and example tests
         run: python -m unittest -v tests.test_openapi
       - name: Unit, acceptance and client tests (whole tests/ directory)
         # The strict T17 new-writes shutdown test is excluded by tests/run_api_suite.py so this
