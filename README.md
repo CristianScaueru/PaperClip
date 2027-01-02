@@ -28,12 +28,14 @@ You need only [Docker](https://docs.docker.com/get-docker/) with Compose (Docker
 
 ```sh
 docker compose up --build                              # start the app; open http://localhost:8080
-docker compose --profile api-tests run --rm api-tests  # run the Python API tests
-docker compose --profile e2e run --rm e2e              # run the Chromium browser tests
+docker compose --profile api-tests run --rm api-tests  # run every test in tests/ as CI does (API, acceptance, client, lifecycle)
+docker compose --profile e2e run --rm e2e              # run the Chromium browser tests against a separate test app
+docker compose --profile e2e rm -sf app-e2e && docker volume rm paperclip-local_e2e-data   # discard the test app and its data
 ```
 
 - Open the app at exactly `http://localhost:8080`. Saves are refused from any other address (for example `127.0.0.1`).
 - Notes are kept in the Compose volume `paperclip-local_notes-data` across `docker compose down` and `docker compose up`. `docker compose down -v` deletes them.
+- The test commands never write to `paperclip-local_notes-data`. The browser tests use their own `app-e2e` instance, whose notes live in the separate volume `paperclip-local_e2e-data`. That volume is discarded by the command above. If you run the browser tests again without discarding it first, they reuse the same instance and its notes.
 - The app is published on `127.0.0.1` only and has no authentication. The stack is for local use and testing; production deployment is described in the [operator deployment guide](docs/deployment.md). The stack itself is in [`compose.yaml`](compose.yaml).
 
 The [operator deployment guide](docs/deployment.md) is not yet qualified, so its steps are not a tested installation procedure. Developer checks are the commands in `.github/workflows/ci.yml`. Remaining technology and release decisions are listed in the [product definition](docs/README.md#remaining-decisions-and-implementation-gates).
