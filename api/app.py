@@ -64,6 +64,10 @@ def match_route(path):
     return None, ()
 
 
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; "
+       "base-uri 'none'; frame-ancestors 'none'")
+
+
 class App:
     def __init__(self, store, assets, public_origin='http://localhost:8080', cors=()):
         self.store, self.assets = store, Path(assets).resolve()
