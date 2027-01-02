@@ -2,3 +2,7 @@
 # The API and its runtime need only requirements.txt.
 openapi-spec-validator==0.7.1
 jsonschema==4.26.0
+# Transitive pins (LOC-14 T21 QA). openapi-spec-validator 0.7.1 pulls jsonschema-path 0.3.4,
+# which requires referencing<0.37.0. Pinning both keeps a fresh install on the tested set.
+jsonschema-path==0.3.4
+referencing==0.36.2
