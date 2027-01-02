@@ -1,6 +1,6 @@
 # T04 — Implement durable mutation and bounded failure handling
 
-- [~] Transactions and bounded failure handling verified at d3b8fa8 (LOC-44). Checklist item 2 stays open.
+- [x] Transactions and bounded failure handling verified at d3b8fa8 (LOC-44); regression checklist item closed at 7c0327b (LOC-97).
 
 ## Goal
 
@@ -46,7 +46,7 @@ Rollback failure and ambiguous commit are not evidence of absence. Preserve file
 ## Verification evidence and completion checklist
 
 - [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision d3b8fa8. Command: `PYTHONPATH=<pinned waitress 3.0.2> python3 -m unittest discover -s tests -v` (full command and counts in T02 item 1). Named tests, all OK: `test_T04_injected_commit_failure_never_returns_success_and_keeps_previous_state`; `test_T04_lock_beyond_5s_bounded_503_at_most_three_attempts_then_recovers` (a held `BEGIN IMMEDIATE`, then a POST create that returns a bounded 503 after at most three connects); `test_T04_full_disk_returns_507_within_deadline_and_recovers`; `test_T04_forced_kill_mid_mutation_leaves_whole_records_and_intact_acknowledged_notes` (one SIGKILL). Result: PASS. The 20-kill run is T21 (H04) and is not claimed here.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. **Open (LOC-44):** the edge cases `ambiguous commit` and `rollback failure` have no named test. `test_T04_injected_commit_failure_...` injects a COMMIT failure only; nothing checks that an ambiguous commit is never retried or that a rollback failure marks storage unhealthy. Owner: Backend & Technical Lead.
+- [x] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. Closed (LOC-97). Code revision 7c0327b (on fcdb27a). Command: `python3 tests/run_api_suite.py` with waitress 3.0.2 importable. Named tests: `test_T04_ambiguous_commit_reports_unknown_never_retries_and_marks_unhealthy` (the COMMIT lands then raises: one COMMIT attempt, 503 `storage_unavailable` with "outcome unknown", no `Retry-After`, readiness cleared, the row is present) and `test_T04_rollback_failure_marks_storage_unhealthy_and_leaves_no_partial_note` (ROLLBACK raises: 503 `storage_unavailable`, not 507, readiness cleared, no partial note, recovers on the next probe). The code did not match the task: a failed ROLLBACK was ignored and a failed COMMIT was reported as retryable busy. `write()` in `api/storage.py` is fixed (commit 2015251). On `origin/main`, both tests fail against the previous storage code. Result: 98 tests OK; 10 of 10 full-suite repeats passed.
 - [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. Rows A09, H04, H05 and H06 cite the d3b8fa8 runs.
 - [x] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. Prerequisite T03 acceptance criteria are met (its three boxes are ticked). Unresolved items are recorded above.
 
