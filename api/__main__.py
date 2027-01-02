@@ -10,6 +10,17 @@ from .storage import Store
 from .app import App
 
 
+def block_new_handshakes(listener):
+    # listen() with a negative backlog makes the accept queue count as full on Linux, so the
+    # kernel stops completing new handshakes. Connections already queued stay queued and are
+    # taken below. Best effort: other platforms keep the plain drain-then-close path.
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).listen(listener.fileno(), -1)
+    except (OSError, AttributeError):
+        pass
+
+
 def startup_reason(exc):
     # One line, no traceback. Only our own RuntimeError texts are shown; they name no storage paths.
     if isinstance(exc, RuntimeError):
@@ -104,14 +115,17 @@ def main():
         listening = True
         while True:
             if listening and app.drain(timeout=0):
-                # Take connections the kernel already completed: closing a listener resets them.
+                # Closing a listener resets every connection the kernel completed but accept()
+                # has not taken. Take them first; the final check and close run back to back.
+                listener = server.socket
+                server.del_channel(server._map)  # listener only; the wake-up trigger stays open
+                listening = False
+                block_new_handshakes(listener)
                 for _ in range(1024):
-                    if not select.select([server.socket], [], [], 0)[0]:
+                    if not select.select([listener], [], [], 0)[0]:
                         break
                     server.handle_accept()
-                server.del_channel(server._map)  # listener only; the wake-up trigger stays open
-                server.socket.close()
-                listening = False
+                listener.close()
             server.asyncore.loop(timeout=0.02, map=server._map, count=1)
             now = time.time()  # waitress stamps channel.last_activity with time.time()
             if not listening and quiet(now):
