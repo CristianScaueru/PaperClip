@@ -1,5 +1,5 @@
 // LOC-91 (8C): safety scenarios on the read-only view and the plain-text address, and the note links.
-// Covers acceptance criteria 1, 2 and 5 of feature 8 (docs/writing-notes.md E3 and E4 and the plain-text rule).
+// Covers acceptance criteria 1, 2, 5 and 11 of feature 8 (docs/writing-notes.md E3 and E4 and the plain-text rule).
 // The view's other criteria are in view.spec.ts (LOC-74) and tests/test_note_views*.py.
 import {test, expect} from '@playwright/test';
 import {createNoteApi, unique} from './support';
@@ -37,13 +37,22 @@ test('AC5: a saved HTML page with a script, opened at /plain, is displayed as te
   await expect(page.locator('h1')).toHaveCount(0);
 });
 
-// Defect found by LOC-91 (8C): the view renders the editor's "Nothing to preview yet" placeholder for an empty
-// note. Criterion 1 allows no other visible text. Fix owner: LOC-74 (8B, web/src/NoteView.tsx). When the fix
-// lands, test.fail() turns this into a failing test, so remove the marker at that point.
+// LOC-91 (8C) found the editor's "Nothing to preview yet" placeholder on an empty note's view; fixed in LOC-142.
 test('AC1: an empty note shows no status text on the view', async ({page, request}) => {
-  test.fail(true, 'LOC-91 defect: NoteView renders the Preview placeholder "Nothing to preview yet" for an empty note');
   const note = await createNoteApi(request, unique('View empty'), '');
   await page.goto(`/notes/${note.id}/view`);
   await page.waitForLoadState('networkidle');
   await expect(page.locator('main')).toHaveText('');
+});
+
+// Criterion 11 (LOC-91, fixed in LOC-142): the view reads the one note at GET /api/v1/notes/{id} and never lists
+// the notes collection, so opening a view stays fast however many notes exist.
+test('AC11: the view reads only the single note and never lists the notes collection', async ({page, request}) => {
+  const note = await createNoteApi(request, unique('View single read'), '# Single read');
+  const apiCalls: string[] = [];
+  page.on('request', r => { const url = new URL(r.url()); if (url.pathname.startsWith('/api/')) apiCalls.push(`${r.method()} ${url.pathname}${url.search}`); });
+  await page.goto(`/notes/${note.id}/view`);
+  await expect(page.getByRole('heading', {name: 'Single read'})).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(apiCalls).toEqual([`GET /api/v1/notes/${note.id}`]);
 });

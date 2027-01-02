@@ -2,6 +2,12 @@
 # One image: the web build is compiled in a separate stage and copied into the
 # Python runtime. The runtime serves the web app at / and the API at /api/ on 8080.
 #
+# File permissions do not come from the build machine (LOC-142). A checkout made under a
+# restrictive umask (for example 077) has owner-only files, and COPY keeps those modes, so
+# the non-root runtime user could not read its own code. Every app file is therefore
+# normalised to root-owned, world-readable and not writable by the runtime user
+# (directories 755, files 644) before it reaches the runtime stage. Only /data is writable.
+#
 # Base images are pinned by digest (resolved 2027-01-01 from Docker Hub, manifest
 # list digests). Re-resolve and update both lines together when upgrading.
 ARG NODE_IMAGE=node:24-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
@@ -12,13 +18,19 @@ WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY web/ ./
-RUN npm run build
+RUN npm run build && chmod -R u=rwX,go=rX dist
 
 # Swagger UI files for /api/docs (api/swagger.py). Pinned in swagger/package-lock.json; installed
 # with --ignore-scripts (see swagger/build.sh).
 FROM ${NODE_IMAGE} AS swagger-build
 COPY swagger/ /src/swagger/
-RUN bash /src/swagger/build.sh /out
+RUN bash /src/swagger/build.sh /out && chmod -R u=rwX,go=rX /out
+
+# The API code, with modes normalised as described at the top of this file.
+FROM ${PYTHON_IMAGE} AS app-files
+COPY api/ /out/api/
+COPY requirements.txt /out/
+RUN chmod -R u=rwX,go=rX /out
 
 FROM ${PYTHON_IMAGE} AS runtime
 ARG PAPERCLIP_REVISION=unknown
@@ -40,13 +52,13 @@ RUN groupadd --system --gid 10001 paperclip \
  && chown 10001:10001 /data
 
 WORKDIR /app
-COPY requirements.txt ./
+COPY --from=app-files /out/requirements.txt ./
 # --no-compile: pip's byte-compiled .pyc files embed the source mtime, which is the build-time
 # clock, so two builds of the same inputs would differ. Without it the image is reproducible
 # (LOC-115). Python compiles modules on first import instead.
 RUN python -m pip install --no-compile -r requirements.txt
 
-COPY api/ ./api/
+COPY --from=app-files /out/api ./api/
 COPY --from=web-build /src/web/dist ./web/dist
 COPY --from=swagger-build /out ./web/dist/swagger-ui/
 
