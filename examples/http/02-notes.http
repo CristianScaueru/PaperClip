@@ -1,0 +1,87 @@
+# PaperClip API examples: 02-notes.http
+#
+# WARNING: this file creates, changes and permanently deletes data.
+# Every note and folder it creates is deleted again at the end.
+# The API has no authentication. Run it only against an instance you control.
+#
+# Run top to bottom. Each request has an "Expect" comment with the status it must return.
+# IDs and ETags come from earlier responses; nothing is typed by hand.
+# Writes need a fresh ETag from the last read or write of that resource (If-Match).
+# Clients should follow `links` from responses; the literal paths here are for reading.
+
+@baseUrl = http://127.0.0.1:8080
+
+### 1. Create a folder to move the note into
+# @name createFolder
+# Expect: 201 Created. Response has `id`, `ETag` and `links`.
+POST {{baseUrl}}/api/v1/folders
+Accept: application/json
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "name": "Notes example {{$guid}}"
+}
+
+### 2. Create a note
+# @name createNote
+# Expect: 201 Created. Response has `id` and `ETag`.
+POST {{baseUrl}}/api/v1/notes
+Accept: application/json
+Content-Type: application/json
+Idempotency-Key: {{$guid}}
+
+{
+  "title": "Example note",
+  "content": "# Example\n\nFirst draft.",
+  "folderId": null
+}
+
+### 3. Read the note to get its current ETag
+# @name getNote
+# Expect: 200 OK. The ETag in this response is used as If-Match for the next write.
+GET {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
+Accept: application/json
+
+### 4. Edit the note
+# @name editNote
+# Expect: 200 OK. Returns a new ETag for step 5.
+PUT {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
+Accept: application/json
+Content-Type: application/json
+If-Match: {{getNote.response.headers.ETag}}
+
+{
+  "title": "Example note, edited",
+  "content": "# Example\n\nSecond draft."
+}
+
+### 5. Move the note into the folder
+# @name moveNote
+# Expect: 200 OK. Returns a new ETag for step 6.
+PUT {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}/folder
+Accept: application/json
+Content-Type: application/json
+If-Match: {{editNote.response.headers.ETag}}
+
+{
+  "folderId": "{{createFolder.response.body.$.id}}"
+}
+
+### 6. Delete the note (permanent; cannot be undone)
+# Expect: 204 No Content.
+DELETE {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
+Accept: application/json
+If-Match: {{moveNote.response.headers.ETag}}
+
+### 7. Read the folder to get its current ETag
+# @name getFolder
+# Expect: 200 OK.
+GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
+Accept: application/json
+
+### 8. Delete the now-empty folder
+# Expect: 204 No Content. A folder that still holds notes returns 409 (see 05-errors.http).
+DELETE {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
+Accept: application/json
+If-Match: {{getFolder.response.headers.ETag}}
