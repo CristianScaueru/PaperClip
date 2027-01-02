@@ -27,13 +27,13 @@
   /* Colour: text */
   --color-text: #253c37;
   --color-text-heading: #364e41;
-  --color-text-muted: #728377;
-  --color-text-subtle: #8a9588;
-  --color-text-meta: #768178;
-  --color-text-secondary: #6a7c6e;
-  --color-text-back: #6b7d70;
-  --color-text-excerpt: #66776c;
-  --color-text-empty: #6f7c71;
+  --color-text-muted: #5c6960;
+  --color-text-subtle: #60695e;
+  --color-text-meta: #606861;
+  --color-text-secondary: #5b6a5e;
+  --color-text-back: #5b6a5f;
+  --color-text-excerpt: #5b6a61;
+  --color-text-empty: #5e6960;
   --color-text-quote: #637467;
   --color-text-danger: #9f4336;
   --color-text-error: #8b3c2a;
@@ -42,10 +42,10 @@
   --color-accent: #245b4b;
   --color-accent-hover: #174635;
   --color-link: #216b58;
-  --color-focus: #bd8b37;
+  --color-focus: #b18234;
 
   /* Colour: borders and rules */
-  --color-border-control: #d5ded7;
+  --color-border-control: #74927b;
   --color-border-card: #e0e6dc;
   --color-border-editor: #dce4d9;
   --color-border-list: #dbe2d8;
@@ -115,6 +115,9 @@
   --space-60: 60px;
   --space-70: 70px;
   --space-80: 80px;
+
+  /* Control sizes: the smallest target for icon-only and small controls (WCAG 2.5.8, 24 CSS px). */
+  --size-target-min: 24px;
 
   /* Radius */
   --radius-sm: 6px;

@@ -2,6 +2,8 @@
 
 **Status:** adopted on 2027-01-02 (slice 5A of feature 5, [decision 0003](decisions/0003-follow-on-features.md)). Slice 5A wrote the rules and the token file. Slice 5B (LOC-72) moved `web/src/style.css` and `web/src/view.css` onto the tokens and added the lint rule; no value changed, so the look is the same. Failing rows in the [gap register](#12-gap-register-found-in-5a-not-fixed) are left as they are so the current look does not change.
 
+Slice 5C (LOC-78) applied the tokens and rules to every screen and dialog, fixed the gap register rows G11 and G12, and added the automated accessibility scan. The colour token values in section 12 (G1 to G10) changed to meet the contrast rules. Those changes need approval under R-TOK-04 before merge; see section 14.
+
 Rule IDs (`R-…`) are checkable statements. A reviewer can confirm each one from the code, the token file or the check named in its section.
 
 ## 1. Adopted system
@@ -39,17 +41,17 @@ The contrast table below is computed from the token values by `tests/docs/check_
 | Primary button label | `--color-surface` | `--color-accent` | 4.5 | 7.86 | pass |
 | Primary button label, hover | `--color-surface` | `--color-accent-hover` | 4.5 | 10.69 | pass |
 | Link on page | `--color-link` | `--color-page` | 4.5 | 5.95 | pass |
-| Focus indicator on white | `--color-focus` | `--color-surface` | 3 | 3.04 | pass |
-| Focus indicator on page | `--color-focus` | `--color-page` | 3 | 2.85 | fail |
-| Muted label on sidebar | `--color-text-muted` | `--color-sidebar` | 4.5 | 3.54 | fail |
-| Muted label on page | `--color-text-muted` | `--color-page` | 4.5 | 3.77 | fail |
-| Subtle text on white | `--color-text-subtle` | `--color-surface` | 4.5 | 3.12 | fail |
-| Note card metadata on white | `--color-text-meta` | `--color-surface` | 4.5 | 4.05 | fail |
-| Note card excerpt on white | `--color-text-excerpt` | `--color-surface` | 4.5 | 4.75 | pass |
-| Note card excerpt on selected card | `--color-text-excerpt` | `--color-selected-card` | 4.5 | 4.32 | fail |
-| Editor metadata on white | `--color-text-secondary` | `--color-surface` | 4.5 | 4.45 | fail |
-| Back link on white | `--color-text-back` | `--color-surface` | 4.5 | 4.38 | fail |
-| Empty-state text on page | `--color-text-empty` | `--color-page` | 4.5 | 4.10 | fail |
+| Focus indicator on white | `--color-focus` | `--color-surface` | 3 | 3.44 | pass |
+| Focus indicator on page | `--color-focus` | `--color-page` | 3 | 3.22 | pass |
+| Muted label on sidebar | `--color-text-muted` | `--color-sidebar` | 4.5 | 5.08 | pass |
+| Muted label on page | `--color-text-muted` | `--color-page` | 4.5 | 5.40 | pass |
+| Subtle text on white | `--color-text-subtle` | `--color-surface` | 4.5 | 5.71 | pass |
+| Note card metadata on white | `--color-text-meta` | `--color-surface` | 4.5 | 5.75 | pass |
+| Note card excerpt on white | `--color-text-excerpt` | `--color-surface` | 4.5 | 5.71 | pass |
+| Note card excerpt on selected card | `--color-text-excerpt` | `--color-selected-card` | 4.5 | 5.19 | pass |
+| Editor metadata on white | `--color-text-secondary` | `--color-surface` | 4.5 | 5.73 | pass |
+| Back link on white | `--color-text-back` | `--color-surface` | 4.5 | 5.72 | pass |
+| Empty-state text on page | `--color-text-empty` | `--color-page` | 4.5 | 5.37 | pass |
 | Heading on page | `--color-text-heading` | `--color-page` | 4.5 | 8.48 | pass |
 | Blockquote text on white | `--color-text-quote` | `--color-surface` | 4.5 | 4.97 | pass |
 | Danger text on white | `--color-text-danger` | `--color-surface` | 4.5 | 6.31 | pass |
@@ -58,14 +60,14 @@ The contrast table below is computed from the token values by `tests/docs/check_
 | Notice text | `--color-text` | `--color-selected-soft` | 4.5 | 10.11 | pass |
 | Dialog text | `--color-text` | `--color-surface` | 4.5 | 11.80 | pass |
 | Conflict panel text | `--color-text` | `--color-warning-surface` | 4.5 | 11.07 | pass |
-| Input border on white | `--color-border-control` | `--color-surface` | 3 | 1.38 | fail |
+| Input border on white | `--color-border-control` | `--color-surface` | 3 | 3.42 | pass |
 | Primary button boundary on page | `--color-accent` | `--color-page` | 3 | 7.37 | pass |
 <!-- contrast-pairs:end -->
 
 ## 4. Type
 
 - **R-TYP-01** Font families, sizes and weights come from the type tokens.
-- **R-TYP-02** Text that carries meaning (messages, errors, button labels, field labels) is at least 12px. The 10px and 11px sizes are for uppercase eyebrow labels and metadata only. *Current state: field labels at 10–11px and the 11px "Delete note" button label do not meet this. See G12.*
+- **R-TYP-02** Text that carries meaning (messages, errors, button labels, field labels) is at least 12px. The 10px and 11px sizes are for uppercase eyebrow labels and metadata only. *Fixed in 5C (G12): field labels and the "Delete note" button are 12px.*
 - **R-TYP-03** Text keeps working at 200% browser zoom without loss of content. Sizes are in px; layout must reflow rather than clip. WCAG 1.4.4. Slice 5D verifies this.
 
 ## 5. Spacing, breakpoints and layout
@@ -83,7 +85,7 @@ The contrast table below is computed from the token values by `tests/docs/check_
 
 ## 6. Controls
 
-- **R-CTL-01** Every interactive target is at least 24 × 24 CSS px, or the spacing exception of WCAG 2.5.8 applies. *Not measured in 5A. See G11.*
+- **R-CTL-01** Every interactive target is at least 24 × 24 CSS px, or the spacing exception of WCAG 2.5.8 applies. *Fixed in 5C (G11): the scan checks the rendered target size (WCAG 2.5.8); icon-only buttons in the folder list, section labels, list heading and notice have a 24px minimum (`--size-target-min`).*
 - **R-CTL-02** Every button has a visible text label, or an accessible name. Icon-only buttons use `IconButton` (`web/src/components/atoms/Button.tsx`), which requires `label`. Symbols such as ×, ✎ and ＋ are never announced alone.
 - **R-CTL-03** Controls have these states, and each state is visible without colour alone:
   - **Default:** border from `--color-border-control`, surface `--color-surface`.
@@ -92,7 +94,7 @@ The contrast table below is computed from the token values by `tests/docs/check_
   - **Disabled:** `opacity: .5`, and the `disabled` attribute is set so the control cannot be activated.
   - **Busy:** the text changes to say work is in progress (for example "Working…"), and the control is disabled.
   - **Error:** the message is text in a `role="alert"` element (R-MSG-01).
-- **R-CTL-04** Every focusable element shows a visible focus indicator. Buttons and links use the focus token. Inputs, text areas and selects have no explicit rule yet and use the browser default outline. *See G9 and G10.*
+- **R-CTL-04** Every focusable element shows a visible focus indicator. Buttons and links use the focus token. Inputs, text areas and selects use the same focus outline as buttons (fixed in 5C, G10).*
 - **R-CTL-05** No sticky or fixed element covers a focused control (WCAG 2.4.11). The current layout has none.
 - **R-CTL-06** No action needs dragging. WCAG 2.5.7 is met by the current design.
 
@@ -131,27 +133,27 @@ These rules keep the current focus behaviour (criterion 4).
 | --- | --- | --- |
 | Every `var()` names a declared token, and the contrast table matches the tokens (`tests/docs/check_ui_tokens.py`) | CI job `repository-checks` | Added by 5A; reference check added by 5B |
 | Lint: no literal colour, font size or spacing outside `tokens.css`, and no style prop or `<style>` in TypeScript (R-TOK-01, R-CMP-03) (`tests/docs/check_ui_literals.py`) | CI job `repository-checks` | Added by 5B |
-| Automated accessibility scan of main screens and dialogs, no serious or critical issue (criterion 3) | CI | Slice 5C |
+| Automated accessibility scan of main screens and dialogs (axe-core, WCAG 2.2 AA tags), no serious or critical issue (criterion 3) (`web/tests/a11y.spec.ts`) | CI job `web-and-browser` | Added by 5C |
 | Keyboard, screen-reader and responsive checks at 360, 768 and 1280 px (criteria 4 and 6) | Browser, then CI | Slice 5D |
 
 ## 12. Gap register (found in 5A, not fixed)
 
-These rows record where the current look does not meet a rule. 5A and 5B do not change them, so nothing looks different. Fixing a colour row changes a token value, which needs approval under R-TOK-04 and R-CMP-04. Slice 5B did not make those changes; the owner is 5B once they are approved.
+These rows record where the current look did not meet a rule when 5A wrote them. Slice 5C changed the rows as section 14 lists. Fixing a colour row changes a token value, which needs approval under R-TOK-04 and R-CMP-04. Slice 5B did not make those changes; the owner is 5B once they are approved.
 
 | ID | Rule | Where | Finding | Owner |
 | --- | --- | --- | --- | --- |
-| G1 | R-COL-01 | Eyebrow labels, list heading, sidebar footer (`--color-text-muted`) | 3.77:1 on page, 3.54:1 on sidebar | 5B, pending approval |
-| G2 | R-COL-01 | Source label, footer, `.muted` (`--color-text-subtle`) | 3.12:1 on white | 5B, pending approval |
-| G3 | R-COL-01 | Note card date line (`--color-text-meta`) | 4.05:1 on white | 5B, pending approval |
-| G4 | R-COL-01 | Editor metadata, title label, location (`--color-text-secondary`) | 4.45:1 on white | 5B, pending approval |
-| G5 | R-COL-01 | Back link (`--color-text-back`) | 4.38:1 on white | 5B, pending approval |
-| G6 | R-COL-01 | Note card excerpt on a selected card | 4.32:1 | 5B, pending approval |
-| G7 | R-COL-01 | Empty-state text (`--color-text-empty`) | 4.10:1 on page | 5B, pending approval |
-| G8 | R-COL-02 | Focus indicator on the page background | 2.85:1; passes (3.04:1) only on white | 5B, pending approval |
-| G9 | R-COL-02, R-CTL-04 | Inputs, text areas and selects: border `--color-border-control` | 1.38:1. Inputs have no explicit focus style and use the browser default outline | 5B, pending approval |
-| G10 | R-CTL-04 | Inputs, text areas and selects | No explicit focus indicator; not measured | 5B, pending approval |
-| G11 | R-CTL-01 | Notice dismiss button (`.notice button`, padding `0 5px`) | Estimated from CSS to be about 17px tall, below 24px. Not measured in a browser | 5C |
-| G12 | R-TYP-02 | Field labels (`.search label`, `.title-label`, `.source>label`) and the "Delete note" button (`.danger`) | 10–11px text that carries meaning, below 12px | 5C |
+| G1 | R-COL-01 | Eyebrow labels, list heading, sidebar footer (`--color-text-muted`) | 3.77:1 on page, 3.54:1 on sidebar | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G2 | R-COL-01 | Source label, footer, `.muted` (`--color-text-subtle`) | 3.12:1 on white | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G3 | R-COL-01 | Note card date line (`--color-text-meta`) | 4.05:1 on white | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G4 | R-COL-01 | Editor metadata, title label, location (`--color-text-secondary`) | 4.45:1 on white | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G5 | R-COL-01 | Back link (`--color-text-back`) | 4.38:1 on white | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G6 | R-COL-01 | Note card excerpt on a selected card | 4.32:1 | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G7 | R-COL-01 | Empty-state text (`--color-text-empty`) | 4.10:1 on page | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G8 | R-COL-02 | Focus indicator on the page background | 2.85:1; passes (3.04:1) only on white | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G9 | R-COL-02, R-CTL-04 | Inputs, text areas and selects: border `--color-border-control` | 1.38:1. Inputs have no explicit focus style and use the browser default outline | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G10 | R-CTL-04 | Inputs, text areas and selects | No explicit focus indicator; not measured | Fixed in 5C; token value changed, pending approval (R-TOK-04) |
+| G11 | R-CTL-01 | Notice dismiss button (`.notice button`, padding `0 5px`) | Estimated from CSS to be about 17px tall, below 24px. Not measured in a browser | Fixed in 5C |
+| G12 | R-TYP-02 | Field labels (`.search label`, `.title-label`, `.source>label`) and the "Delete note" button (`.danger`) | 10–11px text that carries meaning, below 12px | Fixed in 5C |
 
 Only the pairs in the contrast table were computed. Other pairs were not checked. The table does not show rendered results: no browser was available in 5A, and slice 5C measures the rendered result.
 
@@ -160,3 +162,33 @@ Only the pairs in the contrast table were computed. Other pairs were not checked
 - No browser run: the rendered contrast, target sizes, focus rings, and the 360, 768 and 1280 px layouts were not checked. The ratios come from the token values; the rendered pixels were not sampled.
 - No accessibility scan and no screen-reader test.
 - The new token check runs in CI job `repository-checks`. It was run locally with `python3 -I tests/docs/check_ui_tokens.py`; the CI result is in the pull request.
+
+## 14. Changes and checks in 5C (LOC-78)
+
+**Token values changed (R-TOK-04, R-CMP-04: approval needed before merge).** These values in `web/src/tokens.css` moved to meet WCAG 2.2 AA. Each is the smallest darkening of the same hue that reaches the minimum on every background the token is used on:
+
+| Token | Was | Now | Why (gap row) |
+| --- | --- | --- | --- |
+| `--color-text-muted` | `#728377` | `#5c6960` | G1 |
+| `--color-text-subtle` | `#8a9588` | `#60695e` | G2 |
+| `--color-text-meta` | `#768178` | `#606861` | G3 |
+| `--color-text-secondary` | `#6a7c6e` | `#5b6a5e` | G4 |
+| `--color-text-back` | `#6b7d70` | `#5b6a5f` | G5 |
+| `--color-text-excerpt` | `#66776c` | `#5b6a61` | G6 |
+| `--color-text-empty` | `#6f7c71` | `#5e6960` | G7 |
+| `--color-focus` | `#bd8b37` | `#b18234` | G8 |
+| `--color-border-control` | `#d5ded7` | `#74927b` | G9 (also changes the border of every button) |
+
+**Sizes and styles changed in `web/src/style.css` (not token values):**
+- Field labels (`.search label`, `.title-label`, `.source>label`) and the `.danger` "Delete note" button are 12px (`--font-size-sm`), not 10–11px (G12).
+- Inputs, text areas and selects have an outline on `:focus-visible` in the focus token (G10).
+- The folder-list buttons, section-label buttons, list-heading button and notice dismiss button have a minimum size of `--size-target-min` (24px) (G11).
+
+**Labels and roles:** no label, role or accessible name changed. The scan found none that the guideline forces to change.
+
+**Checks run in 5C:**
+- `python3 -I tests/docs/check_ui_literals.py` and `python3 -I tests/docs/check_ui_tokens.py`: pass. The contrast table in section 3 was regenerated from the token values.
+- `web/tests/a11y.spec.ts` (new, in CI job `web-and-browser`): axe-core scans of the All notes list, the empty state, search results, the editor at 1280px and 360px, the delete, new-folder and leave dialogs, and the read-only view. The test fails on any serious or critical violation. Against the slice 5B stylesheet it found colour-contrast and target-size violations on the list and editor screens; after the changes above, it finds none at any impact.
+- The full browser suite was run on a local server: 99 of 99 pass when the three tests that hard-code port 8080 are pointed at the local port.
+
+**Not verified in 5C:** keyboard and screen-reader behaviour, 200% zoom, and the 360, 768 and 1280px layouts without horizontal scrolling (slice 5D). The dialog scans check the dialog and the page around it; axe does not scan the background behind an open modal dialog. Browser tests ran on a local machine, not in CI.

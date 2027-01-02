@@ -2,5 +2,5 @@
   "name": "paperclip-web", "version": "0.1.0", "private": true, "type": "module",
   "scripts": {"dev": "vite", "build": "tsc --noEmit && vite build", "test": "playwright test", "test:unit": "node --test 'unit/**/*.test.ts'"},
   "dependencies": {"react": "19.3.1", "react-dom": "19.3.1", "react-markdown": "10.1.0", "remark-gfm": "4.0.1", "rehype-sanitize": "6.0.0"},
-  "devDependencies": {"typescript": "7.1.2", "vite": "8.4.6", "@types/react": "19.2.14", "@types/react-dom": "19.2.3", "@playwright/test": "1.66.1"}
+  "devDependencies": {"@axe-core/playwright": "4.14.1", "typescript": "7.1.2", "vite": "8.4.6", "@types/react": "19.2.14", "@types/react-dom": "19.2.3", "@playwright/test": "1.66.1"}
 }
