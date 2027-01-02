@@ -10,6 +10,7 @@ type Dialog = {title: string; message: string; action: () => Promise<void>; labe
 function App() {
   const [root, setRoot] = useState<Resource>();
   const [folders, setFolders] = useState<Folder[]>([]);
+  const foldersRef = useRef<Folder[]>([]); foldersRef.current = folders;
   const [folderError, setFolderError] = useState('');
   const [view, setView] = useState<View>({kind: 'all'});
   const viewRef = useRef(view); viewRef.current = view;
@@ -70,7 +71,8 @@ function App() {
     if (!r) return;
     const epoch = ++listEpoch.current;
     setListBusy(true); setListError('');
-    if (!next) setPage(undefined);
+    // A position-keeping reload leaves the rendered list in place, so a later return to the list still knows the count.
+    if (!next && !keep) setPage(undefined);
     try {
       const collection = (body: Page<Summary>) => {
         if (!Array.isArray(body.items) || body.items.some(n => typeof n.title !== 'string' || typeof n.id !== 'string')) throw new Error('Invalid note collection.');
@@ -169,7 +171,9 @@ function App() {
       const to = typeof event.state?.i === 'number' ? event.state.i : index.current;
       const from = index.current;
       const target = location.pathname + location.search;
-      const targetView: View = event.state?.view || {kind: 'all'};
+      const stored: View = event.state?.view || {kind: 'all'};
+      // A history entry keeps the folder name it had when the entry was made; the current name comes from the folder list.
+      const targetView: View = stored.kind === 'folder' ? {...stored, folder: foldersRef.current.find(f => f.id === stored.folder!.id) ?? stored.folder} : stored;
       const apply = () => {
         const keep = sameView(viewRef.current, targetView) ? loadedCount() : 0;
         index.current = to;
