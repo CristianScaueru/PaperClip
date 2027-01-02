@@ -215,6 +215,12 @@ class PaperClip:
         return self._resource(self._call('PUT', url, body={'folderId': folder_id},
                                          headers={'If-Match': note.etag}))
 
+    def rename_folder(self, folder, name):
+        """Rename a folder. Raises ApiError(412) if the folder changed since `folder`."""
+        url = self._rel(folder.doc, 'edit', 'PUT')
+        return self._resource(self._call('PUT', url, body={'name': name},
+                                         headers={'If-Match': folder.etag}))
+
     def delete(self, resource):
         """Permanently delete a note or folder. Raises ApiError(412) on a stale ETag."""
         url = self._rel(resource.doc, 'delete', 'DELETE')
