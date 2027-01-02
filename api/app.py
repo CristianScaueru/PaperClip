@@ -23,6 +23,10 @@ def origin(value):
     return value
 
 
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; "
+       "base-uri 'none'; frame-ancestors 'none'")
+
+
 class Route:
     """One row of the route table. `template` is the public path shape, where `{id}` is a resource id."""
     __slots__ = ('template', 'pattern', 'methods', 'handler', 'kind', 'sub')
@@ -176,6 +180,9 @@ class App:
         if not path.startswith('/api'):
             if method not in ('GET', 'HEAD'):
                 raise Problem(405, 'method_not_allowed', 'GET, HEAD')
+            view = re.fullmatch(r'/notes/([a-zA-Z0-9_-]+)/view(/plain)?', path)
+            if view:
+                return self.note_view(view.group(1), bool(view.group(2)))
             file = (self.assets / path.lstrip('/')).resolve()
             if not file.is_relative_to(self.assets):
                 raise Problem(404, 'not_found', 'Not found.')
@@ -184,7 +191,7 @@ class App:
                     raise Problem(404, 'not_found', 'Not found.')
                 file = self.assets / 'index.html'
             return 200, file.read_bytes(), {'Content-Type': mimetypes.guess_type(file)[0] or 'application/octet-stream',
-                'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}
+                'Content-Security-Policy': CSP}
         route, groups = match_route(path)
         if route is None:
             raise Problem(404, 'not_found', 'Resource not found.')
@@ -242,6 +249,26 @@ class App:
             canonical = None
         return self.store.write(lambda conn: self.mutate(conn, method, kind, resource_id, sub,
                                                           data, canonical, env))
+
+    def note_view(self, note_id, plain):
+        """`/notes/{id}/view` serves the web app shell; `/plain` serves the saved Markdown source as text.
+
+        Both read storage directly and are not sharing features: they return whatever the API returns.
+        An unknown or deleted note gets 404 (plain: the usual problem document; view: the app shell, which
+        shows its own "Note not found" message). Only GET and HEAD reach here; `_handle` strips the body for HEAD.
+        """
+        if plain:
+            row = self.store.read(lambda conn: self.get(conn, 'notes', note_id))
+            return 200, row['content'].encode('utf-8'), {'Content-Type': 'text/plain; charset=utf-8',
+                                                          'Content-Security-Policy': CSP}
+        shell = (self.assets / 'index.html').read_bytes()
+        try:
+            self.store.read(lambda conn: self.get(conn, 'notes', note_id))
+        except Problem as exc:
+            if exc.code != 'not_found':
+                raise
+            return 404, shell, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
+        return 200, shell, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
 
     @staticmethod
     def get(conn, kind, resource_id):

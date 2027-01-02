@@ -40,7 +40,28 @@ All JSON. Timestamps are UTC strings ending in `Z`.
 
 Each resource's `links` contains `self`, `collection`, `edit` (PUT), `delete` (DELETE),
 and for notes `move` (PUT, `/api/v1/notes/{id}/folder`). For folders it contains `notes`
-(GET, the notes in that folder).
+(GET, the notes in that folder). Every note, full or summary, also carries `view` and
+`view-plain` (see [Note views](#note-views)).
+
+## Note views
+
+`view` (GET `/notes/{id}/view`) and `view-plain` (GET `/notes/{id}/view/plain`) are for people
+opening a note in a browser. They are not integration contracts and are not a sharing feature:
+they add no access control, and anyone who can reach the instance can already read every note.
+
+- `/notes/{id}/view` serves the web app shell (`text/html`). The view page shows only the rendered
+  saved note with its title as the tab title. It reads the note through `GET /api/v1/notes/{id}`,
+  the note's self path, built from the id in its own address. This is the one place a client
+  builds a note path: the page cannot find its note without paging every note, and the entry
+  document has no single-note link. Integrations should keep following `self` instead.
+- `/notes/{id}/view/plain` serves `text/plain; charset=utf-8` with `X-Content-Type-Options: nosniff`.
+  The body is the saved Markdown exactly as stored, byte-for-byte equal to the `content` field of
+  `GET /api/v1/notes/{id}`. An empty note is an empty body. It reads storage directly and does not
+  render Markdown.
+- Unknown or deleted notes return `404`: `view` with the app shell, which shows its own "Note not
+  found" message; `view-plain` with the usual problem document. Methods other than GET and HEAD return
+  `405` with `Allow: GET, HEAD`.
+- Both responses carry the same strict content security header as the web app.
 
 ## Writing
 

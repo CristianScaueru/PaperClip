@@ -4,7 +4,7 @@ Status: proposed v1 product contract for flow 7. All paths, payloads, settings a
 
 ## Scope and boundary
 
-An external client can discover, list, read, create, edit and permanently delete notes without using the web app. The web app, preferably React/TypeScript, consumes exactly the same HTTP contract. It owns editing, sanitized Markdown live preview and interaction state; the separate API owns validation, concurrency, persistence and resource links. Clients never open SQLite directly or depend on server source code, HTML pages or UI routes.
+An external client can discover, list, read, create, edit and permanently delete notes without using the web app. The web app, preferably React/TypeScript, consumes exactly the same HTTP contract. It owns editing, sanitized Markdown live preview and interaction state; the separate API owns validation, concurrency, persistence and resource links. Clients never open SQLite directly or depend on server source code, HTML pages or UI routes. The only exception is the `view` and `view-plain` relations below: they point at UI routes for people opening a note in a browser. They are not integration contracts, and integration logic must not follow them.
 
 A single Dockerfile must produce a runnable image containing the API and built web app. Separate API and web-app boundaries do not require separate containers: the default deployment can serve the app at `/` and route `/api/` to the API on the same origin. A separately hosted frontend uses a configured API entry URL and the CORS policy below. One-button deployment must provision and mount a persistent directory for SQLite, including its journal/WAL files, outside the replaceable container layer. Success is acknowledged only after the database transaction commits. Container replacement with the same volume preserves notes; a single instance does not provide high availability or protection against lost disks. There is no backup/restore feature.
 
@@ -38,6 +38,10 @@ The only configured starting URL is `https://notes.example.test/api/`. The hostn
 | `delete` | Note | Permanently delete using DELETE |
 | `first` | Collection | Restart traversal |
 | `next` | Collection, when more items exist | Retrieve the next page unchanged |
+| `view` | Note | For people: open the note's rendered Markdown in a browser (`GET /notes/{id}/view`, HTML). Not for integrations. |
+| `view-plain` | Note | For people: open the saved Markdown source as plain text (`GET /notes/{id}/view/plain`). Not for integrations. |
+
+The `view` and `view-plain` relations are not a sharing feature. They create no link secret, expiry or access control: anyone who can reach the instance can already read every note through the API. Do not publish these addresses as if they were restricted. Their exact behaviour is in [the API reference](api/README.md#note-views).
 
 These are contract-defined relation names. Links describe available operations, not an authorization decision. JSON bodies use UTF-8. Requests with bodies require `Content-Type: application/json`; clients request `Accept: application/json` and also handle `application/problem+json` errors. API responses use `Cache-Control: no-store`; conditional reads and `304` are outside v1. Breaking changes require a new major API path; compatible additional response fields do not.
 
