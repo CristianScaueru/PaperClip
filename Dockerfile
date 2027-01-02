@@ -14,6 +14,12 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
+# Swagger UI files for /api/docs (api/swagger.py). Pinned in swagger/package-lock.json; installed
+# with --ignore-scripts (see swagger/build.sh).
+FROM ${NODE_IMAGE} AS swagger-build
+COPY swagger/ /src/swagger/
+RUN bash /src/swagger/build.sh /out
+
 FROM ${PYTHON_IMAGE} AS runtime
 ARG PAPERCLIP_REVISION=unknown
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -42,6 +48,7 @@ RUN python -m pip install --no-compile -r requirements.txt
 
 COPY api/ ./api/
 COPY --from=web-build /src/web/dist ./web/dist
+COPY --from=swagger-build /out ./web/dist/swagger-ui/
 
 USER 10001:10001
 EXPOSE 8080

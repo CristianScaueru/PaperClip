@@ -187,6 +187,8 @@ jobs:
         working-directory: web
       - run: npm run build
         working-directory: web
+      - name: Swagger UI files for /api/docs (same pinned build as the image)
+        run: bash swagger/build.sh web/dist/swagger-ui
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - name: Start server on a fresh initialized store
