@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 node_modules/
 web/dist/
+web/storybook-static/
 web/test-results/
 web/playwright-report/
 .data/

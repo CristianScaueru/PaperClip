@@ -176,6 +176,41 @@ jobs:
         if: failure()
         run: cat "$RUNNER_TEMP/http-examples-server.log" || true
 
+  catalogue:
+    # LOC-71 (feature 2A): every primitive has a catalogue entry (coverage check), the component
+    # catalogue builds, its browser checks pass (no request to /api/, every entry reachable from the
+    # sidebar), and the static build is kept as a downloadable artifact. Dev-only: the Dockerfile
+    # runtime stage never copies it.
+    name: Component catalogue (coverage, build, browser checks, artifact)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: web
+      - name: Every primitive has at least one catalogue entry
+        run: npm run catalogue:coverage
+        working-directory: web
+      - name: Build the catalogue to static files
+        run: npm run catalogue:build
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - name: Browser checks on the static build
+        run: npm run catalogue:test
+        working-directory: web
+      - name: Keep the catalogue build as a downloadable artifact
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: component-catalogue
+          path: web/storybook-static
+          if-no-files-found: warn
+
   web-and-browser:
     name: Web build and browser tests
     runs-on: ubuntu-24.04
