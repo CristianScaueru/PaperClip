@@ -26,7 +26,8 @@ Each request has an `Expect` comment above it. It gives the status the request m
 and for errors the problem `code` too.
 
 Each request also has an `# Operation:` line naming the operation it exercises, by the
-`operationId` in `api/openapi.json`. `none` marks a probe of a path or method that the document
+`operationId` in the generated description (`GET /api/openapi.json`, built by
+`api/openapi.py`). `none` marks a probe of a path or method that the document
 does not list; only `404` or `405` expectations may use it. `tests/test_openapi.py` checks these
 names, so a new operation needs at least one request here.
 

@@ -4,7 +4,19 @@ import json
 import re
 from .storage import Problem
 
-BODY_LIMIT = 2_097_152
+# Validation limits. The API enforces these, and api/openapi.py publishes the same values in the
+# generated description, so the two cannot drift apart.
+BODY_LIMIT = 2_097_152  # bytes in one request body (2 MiB)
+LABEL_MAX = 200  # Unicode code points in a note title or folder name, after trimming
+CONTENT_MAX_BYTES = 1_048_576  # UTF-8 bytes of note Markdown (1 MiB)
+BLANK_TITLE = 'Untitled note'
+RESERVED_FOLDER_NAMES = ('all notes', 'unfiled')  # compared case-folded
+FOLDER_ID_PATTERN = r'[a-zA-Z0-9_-]{1,128}'
+ETAG_PATTERN = r'"[^"\s,]+"'  # exactly one strong ETag
+IDEMPOTENCY_KEY_PATTERN = r'[A-Za-z0-9_-]{16,128}'
+PAGE_MIN, PAGE_MAX, PAGE_DEFAULT = 1, 100, 50
+CURSOR_MAX = 8192
+SEARCH_SCOPES = ('all', 'unfiled')
 
 
 def now():
@@ -36,8 +48,8 @@ def label(value, field, blank=False):
         fail_field(field, 'Use a single line.')
     value = value.strip()
     if blank and not value:
-        value = 'Untitled note'
-    if not value or len(value) > 200:
+        value = BLANK_TITLE
+    if not value or len(value) > LABEL_MAX:
         fail_field(field, 'Use 1–200 Unicode code points.')
     return value
 
@@ -51,16 +63,16 @@ def validate(data, kind, create=False):
     if kind == 'notes':
         result['title'] = label(data['title'], 'title', blank=True)
         result['content'] = string(data['content'], 'content')
-        if len(result['content'].encode('utf-8')) > 1_048_576:
+        if len(result['content'].encode('utf-8')) > CONTENT_MAX_BYTES:
             fail_field('content', 'Use at most 1,048,576 UTF-8 bytes.')
         if create:
             result.setdefault('folderId', None)
     if kind == 'folders':
         result['name'] = label(data['name'], 'name')
-        if result['name'].casefold() in ('all notes', 'unfiled'):
+        if result['name'].casefold() in RESERVED_FOLDER_NAMES:
             fail_field('name', 'This name is reserved.')
     if 'folderId' in result and result['folderId'] is not None:
-        if not isinstance(result['folderId'], str) or not re.fullmatch(r'[a-zA-Z0-9_-]{1,128}', result['folderId']):
+        if not isinstance(result['folderId'], str) or not re.fullmatch(FOLDER_ID_PATTERN, result['folderId']):
             fail_field('folderId', 'Use a folder ID or null.')
     return result
 
@@ -87,7 +99,7 @@ def tag(row):
 def precondition(header, row):
     if not header:
         raise Problem(428, 'precondition_required', 'Supply the last individual resource ETag in If-Match.')
-    if not re.fullmatch(r'"[^"\s,]+"', header):
+    if not re.fullmatch(ETAG_PATTERN, header):
         raise Problem(400, 'invalid_request', 'Supply exactly one strong ETag.')
     if header != tag(row):
         raise Problem(412, 'revision_conflict', 'Changed elsewhere. Read and review the saved version.')
