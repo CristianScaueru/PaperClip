@@ -115,6 +115,41 @@ jobs:
           path: ${{ runner.temp }}/client-examples
           if-no-files-found: warn
 
+  http-examples:
+    # LOC-70 (feature 3B): the .http request files in examples/http run against a freshly
+    # initialized server on the address their @baseUrl names. The runner fails on any status
+    # or error code that differs from the "# Expect:" comment above the request.
+    name: HTTP request examples against a fresh server
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r requirements.txt
+      - name: Start server on a fresh initialized store (port 8080, the @baseUrl in the files)
+        env:
+          DATA_DIR: ${{ runner.temp }}/http-examples-data
+          ASSETS_DIR: ${{ runner.temp }}/http-examples-assets
+        run: |
+          mkdir -p "$DATA_DIR" "$ASSETS_DIR"
+          # The API reports not-ready without an index.html in its assets directory. The
+          # examples call only /api and /health, so a placeholder page is enough here.
+          echo '<!doctype html><title>examples</title>' > "$ASSETS_DIR/index.html"
+          python -m api init --data "$DATA_DIR"
+          nohup python -m api serve --data "$DATA_DIR" --assets "$ASSETS_DIR" --port 8080 > "$RUNNER_TEMP/http-examples-server.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/health/ready > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/http-examples-server.log"
+          exit 1
+      - name: Run every example file top to bottom (fails on an unexpected status)
+        run: python3 examples/http/run_examples.py
+      - name: Show server log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/http-examples-server.log" || true
+
   web-and-browser:
     name: Web build and browser tests
     runs-on: ubuntu-24.04
