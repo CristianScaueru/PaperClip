@@ -103,4 +103,8 @@ def representation(row, kind, summary=False):
                     link('edit', path, 'PUT'), link('delete', path, 'DELETE')]
     doc['links'].append(link('move', path + '/folder', 'PUT') if kind == 'notes'
                         else link('notes', path + '/notes'))
+    if kind == 'notes':
+        # For people opening the note in a browser; not a sharing or integration feature (docs/integrations.md).
+        doc['links'] += [link('view', '/notes/' + row['id'] + '/view'),
+                         link('view-plain', '/notes/' + row['id'] + '/view/plain')]
     return doc

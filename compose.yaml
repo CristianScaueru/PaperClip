@@ -78,6 +78,7 @@ services:
       PIP_DISABLE_PIP_VERSION_CHECK: "1"
       PYTHONDONTWRITEBYTECODE: "1"
       PYTHONPYCACHEPREFIX: /tmp/pycache
+      PAPERCLIP_REQUIRE_OPENAPI_TOOLS: "1"
     volumes:
       - .:/src:ro
     command:
@@ -86,7 +87,7 @@ services:
       - |
         set -e
         apt-get update -qq && apt-get install -y -qq --no-install-recommends curl > /dev/null
-        python -m pip install -r requirements.txt
+        python -m pip install -r requirements.txt -r requirements-test.txt
         python -m compileall -q api tests
         python tests/run_api_suite.py
         bash tests/container/process_lifecycle.sh python
