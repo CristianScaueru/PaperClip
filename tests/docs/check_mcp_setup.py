@@ -5,7 +5,7 @@
   the read-only and delete switches, permanent deletion, and that note text is untrusted input.
 - Every switch the page names exists in the server's command line (mcp_server/paperclip_mcp/__main__.py).
 - The sample client configuration is valid JSON, starts the server with --api-url ending in /api/,
-  and names no path outside the repository placeholders.
+  uses only the switches the server has, and sets PYTHONPATH.
 """
 import json
 import re
