@@ -11,6 +11,7 @@
 @baseUrl = http://127.0.0.1:8080
 
 ### 1. Create a folder
+# Operation: createFolder
 # @name createFolder
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/folders
@@ -23,12 +24,14 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 2. Read the folder
+# Operation: getFolder
 # @name getFolder
 # Expect: 200 OK.
 GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
 Accept: application/json
 
 ### 3. Rename the folder (If-Match from step 2)
+# Operation: renameFolder
 # @name renameFolder
 # Expect: 200 OK. Folder names are unique case-insensitively.
 PUT {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
@@ -41,11 +44,13 @@ If-Match: {{getFolder.response.headers.ETag}}
 }
 
 ### 4. List all folders
+# Operation: listFolders
 # Expect: 200 OK. Folders are ordered by folded name.
 GET {{baseUrl}}/api/v1/folders
 Accept: application/json
 
 ### 5. Create a note inside the folder
+# Operation: createNote
 # @name createNote
 # Expect: 201 Created.
 POST {{baseUrl}}/api/v1/notes
@@ -60,23 +65,27 @@ Idempotency-Key: {{$guid}}
 }
 
 ### 6. List the notes in the folder
+# Operation: listFolderNotes
 # Expect: 200 OK. Contains the note from step 5. Items carry no `content`.
 GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}/notes
 Accept: application/json
 
 ### 7. Delete the note (If-Match from step 5)
+# Operation: deleteNote
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/notes/{{createNote.response.body.$.id}}
 Accept: application/json
 If-Match: {{createNote.response.headers.ETag}}
 
 ### 8. Read the folder again to get its current ETag
+# Operation: getFolder
 # @name getFolderAgain
 # Expect: 200 OK.
 GET {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
 Accept: application/json
 
 ### 9. Delete the folder (If-Match from step 8)
+# Operation: deleteFolder
 # Expect: 204 No Content.
 DELETE {{baseUrl}}/api/v1/folders/{{createFolder.response.body.$.id}}
 Accept: application/json

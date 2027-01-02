@@ -1,0 +1,4 @@
+# Test-only packages: the OpenAPI validator and contract tests in tests/test_openapi.py.
+# The API and its runtime need only requirements.txt.
+openapi-spec-validator==0.7.1
+jsonschema==4.26.0
