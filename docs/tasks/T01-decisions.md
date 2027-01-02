@@ -1,6 +1,6 @@
 # T01 — Resolve architecture and release decision gates
 
-- [x] Decisions recorded and re-checked at d3b8fa8 (LOC-44). Regression checklist item closed as not applicable at dd06a1f (LOC-97).
+- [x] Decisions recorded and re-checked at d3b8fa8 (LOC-44). Regression checklist item closed as not applicable at dd06a1f (LOC-97). Re-cited at 0932e65 (LOC-113): CI run [53291588630](https://github.com/CristianScaueru/PaperClip/actions/runs/53291588630/job/165037032012), job "Markdown links and deployment template contract", success.
 
 ## Goal
 
