@@ -40,6 +40,21 @@ docker compose --profile e2e rm -sf app-e2e && docker volume rm paperclip-local_
 
 The [operator deployment guide](docs/deployment.md) is not yet qualified, so its steps are not a tested installation procedure. Developer checks are the commands in `.github/workflows/ci.yml`. Remaining technology and release decisions are listed in the [product definition](docs/README.md#remaining-decisions-and-implementation-gates).
 
+### Component catalogue (developer tool)
+
+The component catalogue shows each interface component alone, in each of its states, with fixture data only. It is a Storybook developer tool: it is never part of the production image (the Dockerfile runtime stage copies only `api/` and `web/dist`). Run these from `web/`:
+
+```sh
+npm ci                      # once: install dependencies
+npm run catalogue           # start the catalogue locally at http://localhost:6006
+npm run catalogue:build     # build it to static files in web/storybook-static
+npm run catalogue:coverage  # fail if an exported component in src/components/atoms has no entry
+npm run catalogue:test      # browser checks on the static build (needs Chromium: npx playwright install chromium)
+```
+
+- Entries sit next to their component as `*.stories.tsx`. Slice 2A covers the primitives in `src/components/atoms`; composed components are added in a later slice.
+- CI builds the catalogue on every pull request and uploads `storybook-static` as the `component-catalogue` artifact.
+
 ## Contributing
 
 Ideas and contributions are welcome through repository issues and pull requests. Keep proposals focused on simple note-taking and practical self-hosting.
