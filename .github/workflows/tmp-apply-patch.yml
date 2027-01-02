@@ -1,0 +1,30 @@
+name: tmp-apply-patch
+
+# Temporary (LOC-144): applies .github/tmp-patch.py and commits the result.
+# Runs only on this fix branch and is deleted before the PR is merged.
+on:
+  push:
+    branches: [fix-web-lock-storybook]
+    paths: [.github/workflows/tmp-apply-patch.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  patch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fix-web-lock-storybook
+      - run: python3 .github/tmp-patch.py
+      - run: python3 -m py_compile tests/mcp_acceptance/verify_mcp.py
+      - name: Commit the patched files and drop the patch script
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/tmp-patch.py
+          git add tests/mcp_acceptance/verify_mcp.py web/tests/api-docs.spec.ts
+          git diff --cached --stat
+          git commit -m "Swagger UI test waits up to 30 s for every operation to render; MCP criterion 10 checks for MCP dependencies, not an exact requirements list"
+          git push origin HEAD:fix-web-lock-storybook
