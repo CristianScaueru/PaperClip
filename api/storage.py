@@ -7,6 +7,8 @@ import sqlite3
 import time
 import uuid
 
+from .telemetry import Telemetry
+
 
 class Problem(Exception):
     def __init__(self, status, code, detail, errors=None):
@@ -42,11 +44,12 @@ SCHEMA = [
 
 
 class Store:
-    def __init__(self, directory):
+    def __init__(self, directory, telemetry=None):
         self.directory = Path(directory).resolve()
         self.path = self.directory / 'paperclip.sqlite3'
         self.marker = self.directory / 'initialized.json'
         self.lock = None
+        self.telemetry = telemetry or Telemetry.disabled()
 
     def acquire(self):
         if not self.directory.is_dir():
@@ -134,67 +137,76 @@ class Store:
             raise
 
     def read(self, operation):
-        conn = None
-        try:
-            conn = self.connect()
-            conn.execute('BEGIN')
-            return operation(conn)
-        except sqlite3.Error as exc:
-            raise storage_error(exc) from None
-        finally:
-            if conn:
-                conn.close()
-
-    def write(self, operation, budget=5.0, attempts=3):
-        deadline = time.monotonic() + budget
-        for attempt in range(attempts):
+        with self.telemetry.transaction('read') as tx:
             conn = None
-            committing = False
             try:
-                conn = self.connect(timeout=min(0.6, max(0.01, deadline-time.monotonic())))
-                conn.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
-                conn.execute('BEGIN IMMEDIATE')
-                result = operation(conn)
-                if time.monotonic() >= deadline:
-                    raise Problem(503, 'temporarily_unavailable', 'Mutation deadline exceeded.')
-                committing = True
-                conn.execute('COMMIT')
-                return result  # Only a successful COMMIT may acknowledge a mutation.
+                tx.attempt()
+                conn = self.connect()
+                conn.execute('BEGIN')
+                return operation(conn)
             except sqlite3.Error as exc:
-                if committing:
-                    problem = storage_error(exc)
-                    if problem.code == 'storage_full':
-                        # Disk full at COMMIT: SQLite could not complete the write, so the
-                        # transaction is not durable and nothing was acknowledged. Report 507.
-                        raise problem from None
-                    # Any other COMMIT failure is ambiguous: it may have reached disk. Never
-                    # retry, never report retryable busy, and never imply rollback.
-                    raise Problem(503, 'storage_unavailable',
-                                  'Commit outcome unknown. Reconcile with GET before retrying.') from None
-                rolled_back = False
-                if conn:
-                    conn.set_progress_handler(None, 0)
-                    try:
-                        if conn.in_transaction:
-                            conn.execute('ROLLBACK')
-                        rolled_back = True
-                    except sqlite3.Error:
-                        # Rollback failure is not evidence of absence: mark storage unhealthy.
-                        raise Problem(503, 'storage_unavailable',
-                                      'Rollback failed; storage unavailable. Contact the operator.') from None
                 problem = storage_error(exc)
-                if (not committing and rolled_back and problem.code == 'database_busy'
-                        and attempt + 1 < attempts and time.monotonic()+0.1 < deadline):
-                    time.sleep(0.05)
-                    continue
+                tx.failed(problem.code)
                 raise problem from None
             finally:
                 if conn:
-                    conn.close()  # rolls back any noncommitted application failure
-        raise Problem(503, 'database_busy', 'Database busy.')
+                    conn.close()
+
+    def write(self, operation, budget=5.0, attempts=3, kind='write'):
+        deadline = time.monotonic() + budget
+        with self.telemetry.transaction(kind) as tx:
+            for attempt in range(attempts):
+                conn = None
+                committing = False
+                tx.attempt()
+                try:
+                    conn = self.connect(timeout=min(0.6, max(0.01, deadline-time.monotonic())))
+                    conn.set_progress_handler(lambda: int(time.monotonic() >= deadline), 1000)
+                    conn.execute('BEGIN IMMEDIATE')
+                    result = operation(conn)
+                    if time.monotonic() >= deadline:
+                        raise Problem(503, 'temporarily_unavailable', 'Mutation deadline exceeded.')
+                    committing = True
+                    conn.execute('COMMIT')
+                    return result  # Only a successful COMMIT may acknowledge a mutation.
+                except sqlite3.Error as exc:
+                    if committing:
+                        problem = storage_error(exc)
+                        tx.failed(problem.code)
+                        if problem.code == 'storage_full':
+                            # Disk full at COMMIT: SQLite could not complete the write, so the
+                            # transaction is not durable and nothing was acknowledged. Report 507.
+                            raise problem from None
+                        # Any other COMMIT failure is ambiguous: it may have reached disk. Never
+                        # retry, never report retryable busy, and never imply rollback.
+                        raise Problem(503, 'storage_unavailable',
+                                      'Commit outcome unknown. Reconcile with GET before retrying.') from None
+                    rolled_back = False
+                    if conn:
+                        conn.set_progress_handler(None, 0)
+                        try:
+                            if conn.in_transaction:
+                                conn.execute('ROLLBACK')
+                            rolled_back = True
+                        except sqlite3.Error:
+                            # Rollback failure is not evidence of absence: mark storage unhealthy.
+                            tx.failed('rollback_failed')
+                            raise Problem(503, 'storage_unavailable',
+                                          'Rollback failed; storage unavailable. Contact the operator.') from None
+                    problem = storage_error(exc)
+                    tx.failed(problem.code)
+                    if (not committing and rolled_back and problem.code == 'database_busy'
+                            and attempt + 1 < attempts and time.monotonic()+0.1 < deadline):
+                        time.sleep(0.05)
+                        continue
+                    raise problem from None
+                finally:
+                    if conn:
+                        conn.close()  # rolls back any noncommitted application failure
+            raise Problem(503, 'database_busy', 'Database busy.')
 
     def probe(self):
         def probe(conn):
             conn.execute('SELECT id FROM metadata').fetchone()
             conn.execute('UPDATE health SET value=value+1 WHERE id=1')
-        self.write(probe, budget=1, attempts=1)
+        self.write(probe, budget=1, attempts=1, kind='probe')

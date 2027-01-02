@@ -8,6 +8,7 @@ import time
 from . import __version__
 from .storage import Store
 from .app import App
+from .telemetry import Telemetry
 
 
 def startup_reason(exc):
@@ -27,7 +28,9 @@ def main():
     # for all interfaces, or a LAN interface address). The app has no authentication.
     parser.add_argument('--host', default='127.0.0.1')
     args = parser.parse_args()
-    store = Store(args.data)
+    # Telemetry is off unless OTEL_EXPORTER_OTLP_ENDPOINT is set (docs/observability.md).
+    telemetry = Telemetry.from_environ(os.environ) if args.command == 'serve' else None
+    store = Store(args.data, telemetry)
     if args.command == 'init':
         try:
             store.initialize()
@@ -41,9 +44,10 @@ def main():
     from waitress.channel import HTTPChannel
     from waitress.task import WSGITask
     try:
-        store.start()
-        app = App(store, args.assets, os.environ.get('PAPERCLIP_PUBLIC_ORIGIN', 'http://localhost:8080'),
-                  filter(None, os.environ.get('PAPERCLIP_CORS_ALLOWED_ORIGINS', '').split(',')))
+        with telemetry.tracer.start_as_current_span('startup'):
+            store.start()
+            app = App(store, args.assets, os.environ.get('PAPERCLIP_PUBLIC_ORIGIN', 'http://localhost:8080'),
+                      filter(None, os.environ.get('PAPERCLIP_CORS_ALLOWED_ORIGINS', '').split(',')), telemetry)
         if not app.ready():
             raise RuntimeError('Readiness failed: ' + app.probe_code)
         server = create_server(app, host=args.host, port=args.port, threads=8,
@@ -96,10 +100,12 @@ def main():
                 return False
         return True
 
+    shutdown_span = None
     try:
         # Same loop waitress's run() uses (pinned waitress==3.0.2 keeps the map in `_map`).
         while not stop_requested.is_set():
             server.asyncore.loop(timeout=0.5, map=server._map, count=1)
+        shutdown_span = telemetry.tracer.start_span('shutdown')
         deadline = time.monotonic() + shutdown_drain
         listening = True
         while True:
@@ -128,6 +134,9 @@ def main():
         server.task_dispatcher.shutdown(cancel_pending=True, timeout=10)
         app.stopping.set()
         store.close()
+        if shutdown_span is not None:
+            shutdown_span.end()
+        telemetry.shutdown()  # bounded flush; undelivered telemetry is dropped
 
 
 if __name__ == '__main__':

@@ -5,29 +5,30 @@ Status: this section describes the intended operator setup for feature 4 ([decis
 | Part | Slice | State in this repository |
 | --- | --- | --- |
 | Local Grafana and OTLP collector, Compose profile `observability` | 4B | On branch `loc-82-compose-observability`, not yet merged to `main`. |
-| Application telemetry (spans, metrics, logs), off unless configured | 4A (LOC-80) | **Not built.** No telemetry code exists on `main` or any branch. Setting the variables below changes nothing until 4A lands. |
+| Application telemetry (spans, metrics, logs), off unless configured | 4A (LOC-80) | Built on branch `loc-80-otel-4a`. Off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set. Not verified against a running collector from the agents' machine (see the pull request). |
 | Dashboards as files, loaded on start | 4C | **Not built.** Grafana starts without PaperClip dashboards. |
-| Leak test and running-stack verification | 4F | **Not run.** The privacy rule in section 2 is a requirement, not yet a tested result. |
+| Leak test on a running stack and criteria 3-5 | 4F | **Not run.** The in-process leak test is in `tests/test_telemetry.py`. |
 
 Browser telemetry is not part of this release (slice 4D is not being built).
 
 ## 1. Switching telemetry on
 
-Telemetry is off by default. The production image and the Portainer stack do not send anything unless you set the variables below.
+Telemetry is off by default. The production image and the Portainer stack do not send anything unless you set the variables below. With no endpoint set, the process loads no exporter code and opens no outbound connection, and its logs are unchanged.
 
 | Variable | Purpose | Example |
 | --- | --- | --- |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base address of an OTLP (HTTP) collector. Telemetry is switched on by this variable; when it is unset, the app opens no outbound connection. | `http://otel-collector.internal:4318` |
-| `OTEL_SERVICE_NAME` | Service name attached to every signal. | `paperclip` |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | Base address of an OTLP/HTTP collector. Setting it is the only switch: the app reads no other variable to turn telemetry on. | `http://otel-collector.internal:4318` |
+| `OTEL_SERVICE_NAME` | Service name attached to every signal. Default `paperclip`. | `paperclip` |
+| `OTEL_EXPORTER_OTLP_TIMEOUT` | Per-export timeout in seconds. Default when unset: 2 seconds, so a dead collector costs little. | `2` |
 
-Slice 4A must confirm that these are the only switches it reads, and record any other standard OpenTelemetry variable it honours.
+The exporter libraries also read their standard variables, and the app does not override them: `OTEL_EXPORTER_OTLP_HEADERS` (for example a token header the collector requires), the per-signal `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT` and `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`, the certificate variables, `OTEL_RESOURCE_ATTRIBUTES`, and the batch and export-interval variables (`OTEL_BSP_*`, `OTEL_BLRP_*`, `OTEL_METRIC_EXPORT_INTERVAL`). Headers are sent with every export, so keep the collector on a private network.
 
 To point the app at a collector you already run:
 
-- The collector must accept OTLP over HTTP. The app sends traces, metrics and logs to that collector's standard OTLP paths.
-- The app must be able to reach the collector's address from its container or host process. Keep that path on a private network, as for the app itself.
-- This design has no setting for exporter credentials or custom headers. If your collector requires them, do not expose it to the app without a network-level control, and raise the gap with the maintainers.
-- Exporting is asynchronous and bounded. If the collector is down, requests keep working, readiness stays healthy and shutdown still completes within the limits in [self-hosting](self-hosting.md) (exit within 20 seconds). Telemetry that cannot be delivered is dropped. Slice 4F must verify this with nothing listening at the endpoint.
+- The collector must accept OTLP over HTTP on its standard paths.
+- The app must be able to reach the collector's address from its container or host process.
+- Exporting is asynchronous and bounded. Each signal has a bounded queue; records that do not fit, or that cannot be delivered, are dropped. Export failures are not printed to stdout.
+- If the collector is down, requests keep working, readiness stays healthy, and shutdown flushes for at most 3 seconds before it stops waiting. The process still exits within the limits in [self-hosting](self-hosting.md) (exit within 20 seconds).
 
 ## 2. What is and is not sent
 
@@ -38,7 +39,7 @@ Sent:
 - Per request: HTTP method, route template (for example `/api/v1/notes/{id}`, never the concrete id), status code, stable problem code, and the request id (`X-Request-Id`, a random value generated per request).
 - Per storage operation: operation name, duration, retry attempt count, and busy or full outcomes.
 - Counts and sizes: requests by route, method and status; requests in flight; request and response sizes in bytes; number of notes and folders; readiness state; database and WAL file sizes; process CPU and memory.
-- Logs: the existing severity, timestamp and request-id records, plus one access record per request. Log records carry the trace id of the request they describe.
+- Logs: the existing severity, timestamp and request-id records, plus one access record per request. Log records carry the trace id of the request they describe. The exporter's own warnings are not exported or printed.
 
 Not sent, in any span, metric, log record or stdout line:
 
@@ -49,6 +50,29 @@ Not sent, in any span, metric, log record or stdout line:
 - concrete note or folder ids in metric labels.
 
 Operators should treat a new field in a telemetry record as a change that needs the same review as a change to the privacy rule. The leak test that checks this rule on a running stack is criterion 6 of [feature 4](tasks/follow-on-traceability.md) and is run by slice 4F.
+
+### Names emitted by the app (for dashboards)
+
+Metric names are stable; slice 4C dashboards refer to them. Label values are bounded sets.
+
+| Metric | Type | Labels |
+| --- | --- | --- |
+| `paperclip.http.requests` | counter, request | `http.request.method`, `http.route`, `http.response.status_code` |
+| `paperclip.http.request.duration` | histogram, seconds | same as above |
+| `paperclip.http.request.body.size` | histogram, bytes | `http.request.method`, `http.route` |
+| `paperclip.http.response.body.size` | histogram, bytes | `http.request.method`, `http.route` |
+| `paperclip.http.requests.in_flight` | up-down counter | none |
+| `paperclip.api.events` | counter, event | `paperclip.event` (`created`, `updated`, `moved`, `deleted`, `replayed`, `precondition_failed` = 412, `precondition_required` = 428, `validation_failed` = 422), `paperclip.resource` (`notes`, `folders`) |
+| `paperclip.storage.transaction.duration` | histogram, seconds | `paperclip.storage.operation` (`read`, `write`, `probe`), `paperclip.storage.outcome` (`ok` or a problem code) |
+| `paperclip.storage.transaction.attempts` | histogram | `paperclip.storage.operation` |
+| `paperclip.storage.errors` | counter, failed attempt | `paperclip.storage.operation`, `paperclip.storage.error` (`database_busy`, `storage_full`, `storage_unavailable`, `rollback_failed`) |
+| `paperclip.readiness` | gauge, 1 or 0 | none |
+| `paperclip.notes.count`, `paperclip.folders.count` | gauge | none |
+| `paperclip.database.size`, `paperclip.wal.size` | gauge, bytes | none |
+| `paperclip.process.cpu.time` | counter, seconds | none |
+| `paperclip.process.memory.rss` | gauge, bytes | none |
+
+Spans: `request` (renamed on completion to the method and route template, for example `GET /api/v1/notes/{id}`; children are `storage.read`, `storage.write` and `storage.probe`, each with one event per attempt), `readiness.probe`, `startup` and `shutdown`. Logs: one access record per request, `request requestId=… method=… route=… status=… durationMs=…`, carrying the trace id. When telemetry is on, these records also go to stdout.
 
 ## 3. Local commands and the dashboard address
 

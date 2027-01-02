@@ -9,6 +9,7 @@ and its result is recorded; anything else is listed as not verified.
 | Operating system (release candidate) | Linux, amd64 | [0001 decisions](decisions/0001-implementation.md) | CI runner is `ubuntu-24.04`; the release architecture is not yet built or tested. |
 | API runtime | Python 3.11 | `ci.yml` and [0001](decisions/0001-implementation.md) | Verified by the `api` CI job. |
 | HTTP server | Waitress 3.0.2 | `requirements.txt` | Verified against the acceptance suite. |
+| Telemetry SDK (off unless `OTEL_EXPORTER_OTLP_ENDPOINT` is set) | OpenTelemetry API, SDK and OTLP/HTTP exporter 1.29.0 | `requirements.txt`; [observability guide](observability.md) | Unit and failure-tolerance tests in `tests/test_telemetry.py` run in the `api` job. Export to a running collector is not verified here. |
 | Database | SQLite (standard-library `sqlite3`), WAL, synchronous FULL | [0001](decisions/0001-implementation.md) | Verified by the API tests and the acceptance suite. |
 | Web build | Node 24, npm from `web/package-lock.json` | `ci.yml`, lock file | Verified by the `web-and-browser` CI job. |
 | Browser for end-to-end tests | Chromium, installed by Playwright in CI | `ci.yml` | Verified in CI only. Not run in the sandbox. |
