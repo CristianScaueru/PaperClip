@@ -25,8 +25,25 @@ folder paths by hand.
 | `create-folder` | POST | `/api/v1/folders` | Create a folder (keyed) |
 | `search` | GET | `/api/v1/search` | Literal search across notes |
 | `unfiled` | GET | `/api/v1/search?scope=unfiled` | Notes without a folder |
+| `service-desc` | GET | `/api/openapi.json` | The OpenAPI 3.1 description of this API |
+| `service-doc` | GET | `/api/docs` | A page that links to the description |
 
 `apiVersion` is `"1"`. The entry document contains no data, so it is safe to poll.
+
+## Machine-readable description
+
+`GET /api/openapi.json` returns the OpenAPI 3.1 document for version 1 of the API. Its
+description tells clients to start at `/api/` and follow `links`: the paths it lists are there
+so that people and tools can see what exists, not so that clients can build URLs by hand.
+`GET /api/docs` is a page that links to the document. In this version the page is static; a
+Swagger UI page replaces it in a later slice.
+
+The document is hand-written in `api/openapi.json`. `tests/test_openapi.py` keeps it in step with
+the app. It validates the document against OpenAPI 3.1, compares its paths and methods with the
+route table (`api/app.py`, plus the routes in `api/openapi.py`), checks real responses against it,
+and checks that every operation has an example in `examples/http/`. The validator and schema
+packages are test-only and listed in `requirements-test.txt`; CI installs them and does not skip
+these tests.
 
 ## Resources
 
@@ -40,7 +57,28 @@ All JSON. Timestamps are UTC strings ending in `Z`.
 
 Each resource's `links` contains `self`, `collection`, `edit` (PUT), `delete` (DELETE),
 and for notes `move` (PUT, `/api/v1/notes/{id}/folder`). For folders it contains `notes`
-(GET, the notes in that folder).
+(GET, the notes in that folder). Every note, full or summary, also carries `view` and
+`view-plain` (see [Note views](#note-views)).
+
+## Note views
+
+`view` (GET `/notes/{id}/view`) and `view-plain` (GET `/notes/{id}/view/plain`) are for people
+opening a note in a browser. They are not integration contracts and are not a sharing feature:
+they add no access control, and anyone who can reach the instance can already read every note.
+
+- `/notes/{id}/view` serves the web app shell (`text/html`). The view page shows only the rendered
+  saved note with its title as the tab title. It reads the note through `GET /api/v1/notes/{id}`,
+  the note's self path, built from the id in its own address. This is the one place a client
+  builds a note path: the page cannot find its note without paging every note, and the entry
+  document has no single-note link. Integrations should keep following `self` instead.
+- `/notes/{id}/view/plain` serves `text/plain; charset=utf-8` with `X-Content-Type-Options: nosniff`.
+  The body is the saved Markdown exactly as stored, byte-for-byte equal to the `content` field of
+  `GET /api/v1/notes/{id}`. An empty note is an empty body. It reads storage directly and does not
+  render Markdown.
+- Unknown or deleted notes return `404`: `view` with the app shell, which shows its own "Note not
+  found" message; `view-plain` with the usual problem document. Methods other than GET and HEAD return
+  `405` with `Allow: GET, HEAD`.
+- Both responses carry the same strict content security header as the web app.
 
 ## Writing
 

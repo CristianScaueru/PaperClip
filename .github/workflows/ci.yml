@@ -12,13 +12,18 @@ jobs:
   api:
     name: API, acceptance and client tests
     runs-on: ubuntu-24.04
+    env:
+      # LOC-73: the OpenAPI validator and contract tests must run here, never skip.
+      PAPERCLIP_REQUIRE_OPENAPI_TOOLS: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: python -m pip install -r requirements.txt
+      - run: python -m pip install -r requirements.txt -r requirements-test.txt
       - run: python -m compileall -q api tests
+      - name: OpenAPI document - OpenAPI 3.1 validator, route-table comparison, contract and example tests
+        run: python -m unittest -v tests.test_openapi
       - name: Unit, acceptance and client tests (whole tests/ directory)
         # The strict T17 new-writes shutdown test is excluded by tests/run_api_suite.py so this
         # job stays reliable. It runs in job "t17-strict-shutdown" below. The script fails if
