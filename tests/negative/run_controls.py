@@ -80,6 +80,16 @@ def break_gate_contract_step(copy):
     replace_once(copy / '.github/workflows/ci.yml', 'python3 tests/deployment/check_stack.py', 'true')
 
 
+def break_dashboard_uid(copy):
+    replace_once(copy / 'observability/grafana/dashboards/storage.json',
+                 '"uid": "paperclip-storage"', '"uid": "paperclip-api-overview"')
+
+
+def break_dashboard_metric(copy):
+    replace_once(copy / 'observability/grafana/dashboards/notes-activity.json',
+                 'paperclip_notes_count', 'paperclip_notes_made')
+
+
 CONTROLS = [
     # (label, checker path, expected message in its output, break function or None for baseline-only)
     ('stack contract: restart cap', 'tests/deployment/check_stack.py', 'restart must be on-failure:3', break_stack_restart),
@@ -90,12 +100,15 @@ CONTROLS = [
     ('release gate: image job no longer needs qualify', 'tests/deployment/check_release_gate.py', 'must need qualify', break_gate_needs),
     ('release gate: gating job allowed to fail', 'tests/deployment/check_release_gate.py', 'must not be allowed to fail', break_gate_soft_fail),
     ('release gate: contract step removed from repository-checks', 'tests/deployment/check_release_gate.py', 'does not run tests/deployment/check_stack.py', break_gate_contract_step),
+    ('dashboards: duplicate dashboard uid', 'tests/observability/check_dashboards.py', 'is already used by', break_dashboard_uid),
+    ('dashboards: metric the app does not emit', 'tests/observability/check_dashboards.py', 'which the app does not emit', break_dashboard_metric),
 ]
 BASELINES = [
     ('stack contract', 'tests/deployment/check_stack.py'),
     ('documentation links', 'tests/docs/check_links.py'),
     ('task graph', 'tests/docs/check_task_graph.py'),
     ('release gate wiring', 'tests/deployment/check_release_gate.py'),
+    ('dashboards', 'tests/observability/check_dashboards.py'),
 ]
 
 
