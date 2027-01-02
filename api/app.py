@@ -23,6 +23,46 @@ def origin(value):
     return value
 
 
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; "
+       "base-uri 'none'; frame-ancestors 'none'")
+
+
+class Route:
+    """One row of the route table. `template` is the public path shape, where `{id}` is a resource id."""
+    __slots__ = ('template', 'pattern', 'methods', 'handler', 'kind', 'sub')
+
+    def __init__(self, template, methods, handler, kind=None, sub=None):
+        self.template = template
+        self.pattern = re.compile(template.replace('{id}', r'([a-zA-Z0-9_-]+)'))
+        self.methods = tuple(methods)
+        self.handler = handler  # entry | search | collection | item | move | folder_notes
+        self.kind, self.sub = kind, sub
+
+
+# Every /api route, declared once. A path that matches no row is 404; a matched path whose method is
+# not in its row is 405 with that row's Allow header. Paths are matched in full, never by prefix.
+ROUTES = (
+    Route('/api/', ('GET',), 'entry'),
+    Route('/api/v1/search', ('GET',), 'search'),
+    Route('/api/v1/notes', ('GET', 'POST'), 'collection', kind='notes'),
+    Route('/api/v1/folders', ('GET', 'POST'), 'collection', kind='folders'),
+    Route('/api/v1/notes/{id}', ('GET', 'PUT', 'DELETE'), 'item', kind='notes'),
+    Route('/api/v1/folders/{id}', ('GET', 'PUT', 'DELETE'), 'item', kind='folders'),
+    Route('/api/v1/notes/{id}/folder', ('PUT',), 'move', kind='notes', sub='folder'),
+    Route('/api/v1/folders/{id}/notes', ('GET',), 'folder_notes', kind='folders', sub='notes'),
+)
+LIST_HANDLERS = ('search', 'collection', 'folder_notes')
+
+
+def match_route(path):
+    """Return (route, captured id groups) for an /api path, or (None, ()) when no route matches."""
+    for route in ROUTES:
+        found = route.pattern.fullmatch(path)
+        if found:
+            return route, found.groups()
+    return None, ()
+
+
 class App:
     def __init__(self, store, assets, public_origin='http://localhost:8080', cors=()):
         self.store, self.assets = store, Path(assets).resolve()
@@ -140,6 +180,9 @@ class App:
         if not path.startswith('/api'):
             if method not in ('GET', 'HEAD'):
                 raise Problem(405, 'method_not_allowed', 'GET, HEAD')
+            view = re.fullmatch(r'/notes/([a-zA-Z0-9_-]+)/view(/plain)?', path)
+            if view:
+                return self.note_view(view.group(1), bool(view.group(2)))
             file = (self.assets / path.lstrip('/')).resolve()
             if not file.is_relative_to(self.assets):
                 raise Problem(404, 'not_found', 'Not found.')
@@ -148,16 +191,15 @@ class App:
                     raise Problem(404, 'not_found', 'Not found.')
                 file = self.assets / 'index.html'
             return 200, file.read_bytes(), {'Content-Type': mimetypes.guess_type(file)[0] or 'application/octet-stream',
-                'Content-Security-Policy': "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}
-        match = re.fullmatch(r'/api/v1/(notes|folders)(?:/([a-zA-Z0-9_-]+))?(?:/(folder|notes))?', path)
-        entry, search = path == '/api/', path == '/api/v1/search'
-        if not match and not entry and not search:
+                'Content-Security-Policy': CSP}
+        route, groups = match_route(path)
+        if route is None:
             raise Problem(404, 'not_found', 'Resource not found.')
-        kind, resource_id, sub = match.groups() if match else (None, None, None)
-        if sub and (not resource_id or (kind, sub) not in (('notes', 'folder'), ('folders', 'notes'))):
-            raise Problem(404, 'not_found', 'Resource not found.')
-        methods = ['GET'] if entry or search or sub == 'notes' else ['PUT'] if sub == 'folder' else ['GET', 'PUT', 'DELETE'] if resource_id else ['GET', 'POST']
-        allowed = ', '.join(methods + ['OPTIONS'])
+        env['paperclip.route'] = route.template  # request-scoped: the matched route template
+        kind, sub, methods = route.kind, route.sub, route.methods
+        resource_id = groups[0] if groups else None
+        search = route.handler == 'search'
+        allowed = ', '.join((*methods, 'OPTIONS'))
         if method == 'OPTIONS':
             requested_headers = env.get('HTTP_ACCESS_CONTROL_REQUEST_HEADERS', '').lower().split(',')
             if any(h.strip() and h.strip() not in ('content-type', 'if-match', 'idempotency-key', 'accept') for h in requested_headers):
@@ -172,11 +214,11 @@ class App:
         if any(len(v) != 1 for v in query.values()):
             raise Problem(400, 'invalid_request', 'Duplicate query parameters.')
         query = {k: v[0] for k, v in query.items()}
-        is_list = search or (match and (not resource_id or sub == 'notes'))
+        is_list = route.handler in LIST_HANDLERS
         allowed_query = {'limit', 'cursor'} | ({'q', 'scope'} if search else set()) if is_list and method == 'GET' else set()
         if query.keys() - allowed_query:
             raise Problem(400, 'invalid_request', 'Unsupported query parameter.')
-        if entry:
+        if route.handler == 'entry':
             return 200, {'apiVersion': '1', 'links': [link('self', '/api/'),
                 link('notes', '/api/v1/notes'), link('create-note', '/api/v1/notes', 'POST'),
                 link('folders', '/api/v1/folders'), link('create-folder', '/api/v1/folders', 'POST'),
@@ -207,6 +249,26 @@ class App:
             canonical = None
         return self.store.write(lambda conn: self.mutate(conn, method, kind, resource_id, sub,
                                                           data, canonical, env))
+
+    def note_view(self, note_id, plain):
+        """`/notes/{id}/view` serves the web app shell; `/plain` serves the saved Markdown source as text.
+
+        Both read storage directly and are not sharing features: they return whatever the API returns.
+        An unknown or deleted note gets 404 (plain: the usual problem document; view: the app shell, which
+        shows its own "Note not found" message). Only GET and HEAD reach here; `_handle` strips the body for HEAD.
+        """
+        if plain:
+            row = self.store.read(lambda conn: self.get(conn, 'notes', note_id))
+            return 200, row['content'].encode('utf-8'), {'Content-Type': 'text/plain; charset=utf-8',
+                                                          'Content-Security-Policy': CSP}
+        shell = (self.assets / 'index.html').read_bytes()
+        try:
+            self.store.read(lambda conn: self.get(conn, 'notes', note_id))
+        except Problem as exc:
+            if exc.code != 'not_found':
+                raise
+            return 404, shell, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
+        return 200, shell, {'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': CSP}
 
     @staticmethod
     def get(conn, kind, resource_id):
