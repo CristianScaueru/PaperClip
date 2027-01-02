@@ -1,0 +1,17 @@
+# Grafana file provider for the PaperClip dashboards (feature 4, slice 4C).
+# Mounted by compose.yaml into the otel-lgtm service (grafana/otel-lgtm 0.44.0) as
+#   /otel-lgtm/grafana/conf/provisioning/dashboards/paperclip.yaml
+# Grafana reads every *.yaml in that directory. The dashboard JSON files in
+# ./observability/grafana/dashboards are mounted at the path below.
+# Grafana reads them on start; allowUiUpdates is off so the files stay the source of truth.
+apiVersion: 1
+providers:
+  - name: paperclip
+    orgId: 1
+    folder: PaperClip
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/grafana/paperclip-dashboards
+      foldersFromFilesStructure: false
