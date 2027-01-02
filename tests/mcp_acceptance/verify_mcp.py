@@ -50,8 +50,10 @@ OPERATION_TO_TOOL = {
     'createFolder': 'create_folder', 'getFolder': 'get_folder', 'renameFolder': 'rename_folder',
     'deleteFolder': 'delete_folder', 'listFolderNotes': 'list_folder_notes',
 }
-# Operations the criteria exclude: health and the documentation routes only.
-EXCLUDED_OPERATIONS = {'getHealthLive', 'getHealthReady', 'getOpenApiDocument', 'getApiDocs'}
+# Operations criterion 2 excludes (amended in LOC-142, the user's Option A): the health/readiness routes, the
+# API docs routes, and the HTML and plain-text pages for viewing a note in a browser.
+EXCLUDED_OPERATIONS = {'getHealthLive', 'getHealthReady', 'getOpenApiDocument', 'getApiDocs',
+                       'viewNote', 'viewNotePlain'}
 
 LEAK_PATTERNS = [
     re.compile(r'Traceback'), re.compile(r'File "'), re.compile(r'(?<![\w])/(home|tmp|usr|var|etc|root)/'),
@@ -272,7 +274,7 @@ async def criterion_1(ctx, v):
 
 
 async def criterion_2(ctx, v):
-    """Tool list covers every OpenAPI operation except health and documentation routes; a missing tool fails a test."""
+    """Tool list covers every OpenAPI operation except health, API docs and browser view pages; a missing tool fails a test."""
     status, document = api_request('GET', f'{ctx.base}/api/openapi.json')
     checks, evidence = [], []
     checks.append(('live /api/openapi.json served', status == 200, f'HTTP {status}'))
@@ -280,7 +282,7 @@ async def criterion_2(ctx, v):
                   for op in methods.values() if isinstance(op, dict) and 'operationId' in op}
     evidence.append(f'{len(operations)} operations in the live OpenAPI document')
     uncovered = sorted(op for op in operations - EXCLUDED_OPERATIONS if op not in OPERATION_TO_TOOL)
-    checks.append(('every operation other than health and docs has a mapped tool', not uncovered,
+    checks.append(('every operation other than health, docs and the view pages has a mapped tool', not uncovered,
                    'uncovered: ' + ', '.join(uncovered) if uncovered else 'none uncovered'))
     # The check must be able to fail: an operation with no tool must be reported.
     probe = set(operations) | {'getWidgetProbe'}
@@ -294,8 +296,8 @@ async def criterion_2(ctx, v):
                    'missing: ' + str(sorted(expected_tools - tools))))
     evidence.append('operations without a tool: ' + ', '.join(sorted(
         op for op in operations if op not in OPERATION_TO_TOOL)))
-    v.add(2, 'Tool list covers every OpenAPI operation except health and documentation routes',
-          '9A (LOC-77): the view pages (viewNote, viewNotePlain) have no tool and are not health or documentation routes; fix the tool or amend the criterion',
+    v.add(2, 'Tool list covers every OpenAPI operation except health, API docs and the browser view pages',
+          '9A (LOC-77): an OpenAPI operation outside the exclusions has no tool',
           checks, evidence)
 
 

@@ -220,6 +220,9 @@ class RouteTableTests(ApiCase):
                 self.assertNotIn(status, (404, 405))
 
     def seed(self):
+        # The subtests together run longer than the 10 s readiness window (api/app.py ready()),
+        # and no probe loop runs in tests, so refresh the probe before each one (LOC-90).
+        self.app.probe_once()
         folder = self.create_folder()
         note = self.create_note()
         return {'folder': folder['id'], 'note': note['id']}

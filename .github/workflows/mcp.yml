@@ -50,9 +50,9 @@ jobs:
       - name: Setup page states the required facts and its sample configuration has the right shape
         run: python3 -I tests/docs/check_mcp_setup.py
       - name: Acceptance verification with the MCP Python SDK client (LOC-94, slice 9C; prints a verdict per criterion)
-        # Starts its own app on a loopback port and the server with the documented command. Verdicts are printed,
-        # not gated: a FAIL is a finding for the slice named in the report. Run with --strict to make FAIL fail.
-        run: python3 -I tests/mcp_acceptance/verify_mcp.py
+        # Starts its own app on a loopback port and the server with the documented command. Strict: any FAIL
+        # verdict fails the job, so a real gap (for example an operation with no tool) blocks the merge (LOC-142).
+        run: python3 -I tests/mcp_acceptance/verify_mcp.py --strict
       - name: Show app log on failure
         if: failure()
         run: cat "$RUNNER_TEMP/mcp-server.log" || true
