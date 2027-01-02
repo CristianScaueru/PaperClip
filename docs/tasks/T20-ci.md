@@ -1,6 +1,8 @@
 # T20 — Automate checks and candidate release evidence
 
-- [ ] In progress. The CI workflows run on PR #4; the release-candidate publish path is deliberately not exercised.
+- [ ] In progress. The CI workflows run on PR #6: run [53272233802](https://github.com/CristianScaueru/PaperClip/actions/runs/53272233802) on revision e1372a8 has four jobs, all green. The release-candidate publish path is deliberately not exercised.
+
+**Strict T17 job (pending LOC-20).** The strict `t17-strict-shutdown` job is not on this branch. It exists only on pull request #5 (`ci/acceptance-tests`), where it is allowed to fail. When the Lead's fix (`fix/t17-shutdown-drain`, LOC-20) lands, the strict test must return to a required job in the pull request that carries this T20 evidence, and this file must then name the gating job. Until then nothing in this branch is gated by it.
 
 ## Goal
 
@@ -45,9 +47,9 @@ Unavailable platform or unsupported architecture is an explicit failed/missing g
 
 ## Verification evidence and completion checklist
 
-- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision 081e408; CI run [53203420726](https://github.com/CristianScaueru/PaperClip/actions/runs/53203420726) on revision 081e408 (PR #4). Jobs: API unit tests, Markdown links and deployment template contract, Container image checks, Web build and browser tests: all success.
-- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path.
-- [ ] Update relevant traceability rows with evidence; verify source links and scope remain consistent.
-- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete.
+- [x] Record exact revision, environment/fixture, command or manual procedure, expected and observed outcomes, and result artifact for each acceptance check above. Revision 081e408; CI run [53203420726](https://github.com/CristianScaueru/PaperClip/actions/runs/53203420726) on revision 081e408 (PR #4). Revision e1372a8; CI run [53272233802](https://github.com/CristianScaueru/PaperClip/actions/runs/53272233802) (PR #6): API unit tests, Markdown links and deployment template contract, Container image checks (including the F3 checks), Web build and browser tests: all success. The run log is the artifact; no separate artifact is uploaded yet.
+- [ ] Add meaningful regression coverage for failures and concurrency touched here, not just the happy path. **Open:** the new container checks cover failure paths; no check covers concurrency.
+- [x] Update relevant traceability rows with evidence; verify source links and scope remain consistent. The T18–T20 rows in `traceability.md` (H01, H03, H11, the health-check row, the Dockerfile row, the first-use row, and the license/decision row) now cite the evidence above. Other rows are untouched (QA's).
+- [ ] Review changed contracts and documentation; dependencies are complete and unresolved gates are recorded before checking this task complete. **Open:** T18 and T19 are still open, and the strict T17 job is pending LOC-20 (see the note above).
 
 [Back to roadmap](README.md)
