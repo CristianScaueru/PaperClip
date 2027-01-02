@@ -8,6 +8,10 @@ Prepared by QA for LOC-14 (T21) on the head of PR #4 (`feat/notes-app-complete`,
 - `restart-and-kill-56b9120.md`: G9 counts, measured budgets, the G10/G11 manual steps and environment failures.
 - `defects-56b9120.md`: numbered defects (D1-D3) with the row, command, observed output and owning specialty.
 
+## Current head: 11e96f5
+
+The successor records for `11e96f5` (the head of the merged work, PRs #5 to #10) are `scenario-results-11e96f5.md` and `defects-11e96f5.md`. The `56b9120` files above remain as the record of the earlier candidate. Both `traceability.md` and these files state where each verdict was run, locally or in a named CI job.
+
 ## Environment
 
 - Source: fresh clone of `56b9120` (detached), then `npm ci` from `web/package-lock.json`.
