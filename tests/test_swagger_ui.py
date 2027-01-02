@@ -110,7 +110,9 @@ class SwaggerTests(unittest.TestCase):
     def test_swagger_files_are_served_from_the_swagger_ui_path(self):
         status, headers, _ = self.get('/swagger-ui/swagger-init.js', accept='*/*')
         self.assertEqual(status, 200)
-        self.assertEqual(headers['content-type'].split(';')[0], 'text/javascript')
+        # The MIME type for .js comes from the platform's mime table (text/javascript on some systems,
+        # application/javascript on others, for example the python:3.11-slim image used in CI).
+        self.assertIn(headers['content-type'].split(';')[0], ('text/javascript', 'application/javascript'))
         self.assertEqual(self.get('/swagger-ui/missing.js', accept='*/*')[0], 404)
 
     def test_image_bundles_the_files_the_page_loads(self):
