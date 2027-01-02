@@ -1,17 +1,14 @@
 #!/usr/bin/env python3
-"""Check that the design token file matches the stylesheet it was copied from (LOC-65, slice 5A).
+"""Check the design token file and the guideline's contrast table (LOC-65 slice 5A; LOC-72 slice 5B).
 
 Rules checked:
-1. Every colour value in web/src/tokens.css appears in web/src/style.css, and the reverse for
-   colours: every colour literal in style.css has a token. Nothing looks different.
-2. Every font-size value in tokens.css appears in style.css, and every font-size in style.css has
-   a token.
-3. Every spacing value in tokens.css appears in style.css, and every padding/margin/gap length in
-   style.css has a token.
-4. The contrast table in docs/ui-guideline.md matches the token values: each ratio is recomputed
+1. Every var(--name) used in a web/src stylesheet is declared in web/src/tokens.css. A stylesheet
+   that reads an undeclared token would silently fall back to nothing.
+2. The contrast table in docs/ui-guideline.md matches the token values: each ratio is recomputed
    with the WCAG relative-luminance formula and each result must be pass or fail accordingly.
 
-This check does not verify that style.css reads the tokens; that is slice 5B.
+Hard-coded colour, font size and spacing values outside tokens.css are checked by
+tests/docs/check_ui_literals.py (R-TOK-01).
 
 Stdlib only. Exit status 0 when all rules pass, 1 otherwise.
 """
@@ -20,41 +17,13 @@ import re
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-TOKENS = ROOT / "web" / "src" / "tokens.css"
-STYLE = ROOT / "web" / "src" / "style.css"
-
-SPACING_PROPS = {
-    "padding", "padding-top", "padding-right", "padding-bottom", "padding-left",
-    "margin", "margin-top", "margin-right", "margin-bottom", "margin-left", "gap",
-}
-
-
-def token_values(tokens_css: str):
-    """Return (colours, font_sizes, spacing) declared in the :root block."""
-    colours, sizes, spacing = set(), set(), set()
-    for name, value in re.findall(r"(--[a-z0-9-]+)\s*:\s*([^;]+);", tokens_css):
-        value = value.strip()
-        if name.startswith("--color-") and re.fullmatch(r"#[0-9a-fA-F]{3,8}", value):
-            colours.add(value.lower())
-        elif name.startswith("--font-size-"):
-            sizes.add(value)
-        elif name.startswith("--space-"):
-            spacing.add(value)
-    return colours, sizes, spacing
-
-
-def style_values(style_css: str):
-    colours = {c.lower() for c in re.findall(r"#[0-9a-fA-F]{3,8}\b", style_css)}
-    sizes = set(re.findall(r"font-size:\s*(\d+(?:\.\d+)?px)", style_css))
-    sizes |= set(re.findall(r"font:\s*(?:[\w-]+\s+)*?(\d+px)", style_css))
-    spacing = set()
-    for prop, value in re.findall(r"([a-z-]+)\s*:\s*([^;{}]+)", style_css):
-        if prop in SPACING_PROPS:
-            spacing |= {f"{n}px" for n in re.findall(r"(?<![\w.#-])(\d+(?:\.\d+)?)px", value)}
-    return colours, sizes, spacing
-
-
+SRC = ROOT / "web" / "src"
+TOKENS = SRC / "tokens.css"
 DOC = ROOT / "docs" / "ui-guideline.md"
+
+
+def declared_tokens(tokens_css: str):
+    return {name: value.strip() for name, value in re.findall(r"(--[a-z0-9-]+)\s*:\s*([^;]+);", tokens_css)}
 
 
 def relative_luminance(hex_colour: str) -> float:
@@ -111,31 +80,22 @@ def check_contrast_table(doc_md: str, tokens_css: str):
     return failures
 
 
+def check_references(tokens: dict):
+    """Every var(--name) in a web/src stylesheet must be a declared token."""
+    failures = []
+    for css in sorted(SRC.rglob("*.css")):
+        if css == TOKENS:
+            continue
+        for name in sorted(set(re.findall(r"var\((--[a-z0-9-]+)\)", css.read_text(encoding="utf-8")))):
+            if name not in tokens:
+                failures.append(f"{css.relative_to(ROOT).as_posix()} uses {name}, which tokens.css does not declare")
+    return failures
+
+
 def main() -> int:
     tokens_css = TOKENS.read_text(encoding="utf-8")
-    style_css = STYLE.read_text(encoding="utf-8")
-    t_col, t_size, t_space = token_values(tokens_css)
-    s_col, s_size, s_space = style_values(style_css)
-    failures = []
-
-    # Token values must exist in the stylesheet.
-    for label, tokens, literals in (
-        ("colour", t_col, s_col),
-        ("font size", t_size, s_size),
-        ("spacing", t_space, s_space),
-    ):
-        for value in sorted(tokens - literals):
-            failures.append(f"token {label} {value} does not appear in style.css")
-
-    # Every stylesheet literal must have a token.
-    for label, literals, tokens in (
-        ("colour", s_col, t_col),
-        ("font size", s_size, t_size),
-        ("spacing", s_space, t_space),
-    ):
-        for value in sorted(literals - tokens):
-            failures.append(f"style.css {label} {value} has no token in tokens.css")
-
+    tokens = declared_tokens(tokens_css)
+    failures = check_references(tokens)
     failures += check_contrast_table(DOC.read_text(encoding="utf-8"), tokens_css)
 
     if failures:
@@ -144,9 +104,10 @@ def main() -> int:
             print(f"  - {line}")
         return 1
 
+    colours = colour_tokens(tokens_css)
     print(
-        f"UI token check passed: {len(t_col)} colours, {len(t_size)} font sizes, "
-        f"{len(t_space)} spacing values match web/src/style.css; contrast table verified."
+        f"UI token check passed: {len(tokens)} tokens declared, {len(colours)} colours; every var() in web/src "
+        "stylesheets is declared; contrast table verified."
     )
     return 0
 

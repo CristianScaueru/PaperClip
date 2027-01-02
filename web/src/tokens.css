@@ -1,12 +1,12 @@
 /*
  * Design tokens: the single source for colours, type sizes and spacing.
  *
- * Values are copied from the stylesheet as it stood before LOC-65 (web/src/style.css), so
- * nothing looks different. Components do not read these yet; slice 5B moves style.css onto
- * them. Rules for using and changing tokens are in docs/ui-guideline.md.
+ * Values were copied from the stylesheet as it stood before LOC-65 (web/src/style.css), so nothing
+ * looks different. Stylesheets read these values with var() (LOC-72, slice 5B). Rules for using and
+ * changing tokens are in docs/ui-guideline.md.
  *
- * Checked by tests/docs/check_ui_tokens.py: every value here must appear in style.css, and every
- * colour and font size in style.css must have a token here.
+ * Checked by tests/docs/check_ui_tokens.py (every var() names a token here; contrast table) and by
+ * tests/docs/check_ui_literals.py (no colour, font size or spacing literal outside this file).
  */
 :root {
   /* Colour: surfaces and page */
@@ -86,7 +86,7 @@
   --font-weight-strong-nav: 650;
   --font-weight-bold: 700;
 
-  /* Spacing: named by value in px, as used in style.css. Slice 5B may consolidate these. */
+  /* Spacing: named by value in px, as used in style.css. */
   --space-4: 4px;
   --space-5: 5px;
   --space-6: 6px;

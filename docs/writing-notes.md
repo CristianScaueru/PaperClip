@@ -66,6 +66,30 @@ Version 1 supports CommonMark-style paragraphs, ATX and setext headings, emphasi
 
 Code blocks are text and never execute. Syntax highlighting is optional. Unsupported extensions (such as math, diagrams, wiki links, and executable embeds) remain ordinary source text and are not silently interpreted as features. Partial or malformed Markdown must remain editable and render as safely as possible without losing source.
 
+### Formatting toolbar and shortcuts
+
+A formatting toolbar sits above the Markdown source. It is one tab stop: Left and Right arrows (and Home and End) move between its buttons. The shortcuts below work only while the cursor is in the Markdown source; elsewhere they do nothing and the browser's own meaning applies. Each action changes only the source text, never saves, and can be undone with Ctrl+Z (Cmd+Z on macOS) and redone with Ctrl+Shift+Z. Shortcut labels show Cmd on macOS and Ctrl elsewhere. The shortcut help button in the toolbar lists every shortcut.
+
+| Action | Shortcut | Result |
+| --- | --- | --- |
+| Bold | Ctrl+B | Wraps the selection in `**`; removes the markers when already wrapped |
+| Italic | Ctrl+I | Wraps in `_`; toggles |
+| Strikethrough | Ctrl+Shift+X | Wraps in `~~`; toggles |
+| Inline code | Ctrl+E | Wraps in backticks; toggles |
+| Link | Ctrl+K | Turns the selection into link text and selects the URL part |
+| Quote | Ctrl+Shift+. | Prefixes the selected lines with `> `; toggles |
+| Bulleted list | Ctrl+Shift+8 | Prefixes the selected lines with `- `; toggles |
+| Numbered list | Ctrl+Shift+7 | Numbers the selected lines `1.`, `2.`, …; toggles |
+| Task list | Ctrl+Shift+L | Prefixes the selected lines with `- [ ] `; toggles |
+| Indent list item | Ctrl+] | Adds two spaces to the selected lines |
+| Outdent list item | Ctrl+[ | Removes up to two leading spaces from the selected lines |
+| Heading 1, 2, 3 | Button only | Sets or removes the `#` prefix of the current line |
+| Code block | Button only | Fences the selected lines |
+| Table | Button only | Inserts a 2×2 table template |
+| Horizontal rule | Button only | Inserts `---` on its own line |
+
+Shortcuts use the key's position, not the character it types, and never use Ctrl+Alt, because on keyboards with AltGr that combination types characters. Ctrl+B, Ctrl+I, Ctrl+K and Ctrl+E have browser meanings; they are overridden only while the cursor is in the source. Ctrl+S saves the note from anywhere on the page, as before.
+
 ### Safe preview contract
 
 Treat all source, including source written through integrations, as untrusted.

@@ -1,6 +1,6 @@
 # UI guideline
 
-**Status:** adopted on 2027-01-02 (slice 5A of feature 5, [decision 0003](decisions/0003-follow-on-features.md)). Slice 5A writes the rules and the token file only. No component is restyled. The current stylesheet `web/src/style.css` still holds literal values; slice 5B moves it onto the tokens and adds the lint rule. Failing rows in the [gap register](#12-gap-register-found-in-5a-not-fixed) are left as they are so the current look does not change.
+**Status:** adopted on 2027-01-02 (slice 5A of feature 5, [decision 0003](decisions/0003-follow-on-features.md)). Slice 5A wrote the rules and the token file. Slice 5B (LOC-72) moved `web/src/style.css` and `web/src/view.css` onto the tokens and added the lint rule; no value changed, so the look is the same. Failing rows in the [gap register](#12-gap-register-found-in-5a-not-fixed) are left as they are so the current look does not change.
 
 Rule IDs (`R-…`) are checkable statements. A reviewer can confirm each one from the code, the token file or the check named in its section.
 
@@ -15,11 +15,11 @@ Rule IDs (`R-…`) are checkable statements. A reviewer can confirm each one fro
 
 The token file is `web/src/tokens.css`. It is the single source for colours, type sizes, font families, font weights, spacing, radii and focus widths.
 
-- **R-TOK-01** A colour, font size or spacing value in web styles or components comes from a token. A literal value outside `tokens.css` is a failure. *Current state: `style.css` still has literals; this rule is enforced by the 5B lint rule.*
+- **R-TOK-01** A colour, font size or spacing value in web styles or components comes from a token. A literal value outside `tokens.css` is a failure. *Enforced in CI by `tests/docs/check_ui_literals.py` (slice 5B).*
 - **R-TOK-02** A new value is added to `tokens.css` first, then used. Do not add a one-off value to fix one screen.
-- **R-TOK-03** Colour tokens are named by role (for example `--color-text-muted`). Spacing tokens are named by their px value (for example `--space-12`), as used in `style.css`. Slice 5B may consolidate spacing.
+- **R-TOK-03** Colour tokens are named by role (for example `--color-text-muted`). Spacing tokens are named by their px value (for example `--space-12`), as used in `style.css`. Slice 5B did not consolidate spacing; the values are unchanged.
 - **R-TOK-04** Changing a token value changes the look. Such a change is listed in the pull request and follows R-CMP-04.
-- **R-TOK-05** Token values match `web/src/style.css` as it was at slice 5A. Check: `python3 -I tests/docs/check_ui_tokens.py`. It fails when a token value is missing from `style.css`, or when `style.css` has a colour, font size or padding/margin/gap length with no token.
+- **R-TOK-05** Every `var(--name)` in a `web/src` stylesheet names a token declared in `tokens.css`, and the contrast table below matches the token values. Check: `python3 -I tests/docs/check_ui_tokens.py`. Literal values are checked by `python3 -I tests/docs/check_ui_literals.py` (R-TOK-01).
 
 ## 3. Colour and contrast
 
@@ -129,27 +129,27 @@ These rules keep the current focus behaviour (criterion 4).
 
 | Check | Where it runs | Status |
 | --- | --- | --- |
-| Token values match `style.css`, and the contrast table matches the tokens (`tests/docs/check_ui_tokens.py`) | CI job `repository-checks` | Added by 5A |
-| Lint: no literal colour, font size or spacing outside `tokens.css` (R-TOK-01) | CI | Slice 5B |
+| Every `var()` names a declared token, and the contrast table matches the tokens (`tests/docs/check_ui_tokens.py`) | CI job `repository-checks` | Added by 5A; reference check added by 5B |
+| Lint: no literal colour, font size or spacing outside `tokens.css`, and no style prop or `<style>` in TypeScript (R-TOK-01, R-CMP-03) (`tests/docs/check_ui_literals.py`) | CI job `repository-checks` | Added by 5B |
 | Automated accessibility scan of main screens and dialogs, no serious or critical issue (criterion 3) | CI | Slice 5C |
 | Keyboard, screen-reader and responsive checks at 360, 768 and 1280 px (criteria 4 and 6) | Browser, then CI | Slice 5D |
 
 ## 12. Gap register (found in 5A, not fixed)
 
-These rows record where the current look does not meet a rule. 5A does not change them, so nothing looks different. Each gap has an owner slice.
+These rows record where the current look does not meet a rule. 5A and 5B do not change them, so nothing looks different. Fixing a colour row changes a token value, which needs approval under R-TOK-04 and R-CMP-04. Slice 5B did not make those changes; the owner is 5B once they are approved.
 
 | ID | Rule | Where | Finding | Owner |
 | --- | --- | --- | --- | --- |
-| G1 | R-COL-01 | Eyebrow labels, list heading, sidebar footer (`--color-text-muted`) | 3.77:1 on page, 3.54:1 on sidebar | 5B |
-| G2 | R-COL-01 | Source label, footer, `.muted` (`--color-text-subtle`) | 3.12:1 on white | 5B |
-| G3 | R-COL-01 | Note card date line (`--color-text-meta`) | 4.05:1 on white | 5B |
-| G4 | R-COL-01 | Editor metadata, title label, location (`--color-text-secondary`) | 4.45:1 on white | 5B |
-| G5 | R-COL-01 | Back link (`--color-text-back`) | 4.38:1 on white | 5B |
-| G6 | R-COL-01 | Note card excerpt on a selected card | 4.32:1 | 5B |
-| G7 | R-COL-01 | Empty-state text (`--color-text-empty`) | 4.10:1 on page | 5B |
-| G8 | R-COL-02 | Focus indicator on the page background | 2.85:1; passes (3.04:1) only on white | 5B |
-| G9 | R-COL-02, R-CTL-04 | Inputs, text areas and selects: border `--color-border-control` | 1.38:1. Inputs have no explicit focus style and use the browser default outline | 5B |
-| G10 | R-CTL-04 | Inputs, text areas and selects | No explicit focus indicator; not measured | 5B |
+| G1 | R-COL-01 | Eyebrow labels, list heading, sidebar footer (`--color-text-muted`) | 3.77:1 on page, 3.54:1 on sidebar | 5B, pending approval |
+| G2 | R-COL-01 | Source label, footer, `.muted` (`--color-text-subtle`) | 3.12:1 on white | 5B, pending approval |
+| G3 | R-COL-01 | Note card date line (`--color-text-meta`) | 4.05:1 on white | 5B, pending approval |
+| G4 | R-COL-01 | Editor metadata, title label, location (`--color-text-secondary`) | 4.45:1 on white | 5B, pending approval |
+| G5 | R-COL-01 | Back link (`--color-text-back`) | 4.38:1 on white | 5B, pending approval |
+| G6 | R-COL-01 | Note card excerpt on a selected card | 4.32:1 | 5B, pending approval |
+| G7 | R-COL-01 | Empty-state text (`--color-text-empty`) | 4.10:1 on page | 5B, pending approval |
+| G8 | R-COL-02 | Focus indicator on the page background | 2.85:1; passes (3.04:1) only on white | 5B, pending approval |
+| G9 | R-COL-02, R-CTL-04 | Inputs, text areas and selects: border `--color-border-control` | 1.38:1. Inputs have no explicit focus style and use the browser default outline | 5B, pending approval |
+| G10 | R-CTL-04 | Inputs, text areas and selects | No explicit focus indicator; not measured | 5B, pending approval |
 | G11 | R-CTL-01 | Notice dismiss button (`.notice button`, padding `0 5px`) | Estimated from CSS to be about 17px tall, below 24px. Not measured in a browser | 5C |
 | G12 | R-TYP-02 | Field labels (`.search label`, `.title-label`, `.source>label`) and the "Delete note" button (`.danger`) | 10–11px text that carries meaning, below 12px | 5C |
 

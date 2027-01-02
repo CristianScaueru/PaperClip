@@ -1,4 +1,4 @@
-import type {RefObject} from 'react';
+import {useRef, type RefObject} from 'react';
 import {entry, type Folder, type Resource} from '../../api';
 import {Button} from '../../components/atoms/Button';
 import {SelectField} from '../../components/atoms/SelectField';
@@ -7,6 +7,9 @@ import {TextArea, TextField} from '../../components/atoms/TextField';
 import type {Editor} from '../../editor';
 import {Preview} from '../../Preview';
 import {ConflictPanel} from './ConflictPanel';
+import {MarkdownToolbar} from './MarkdownToolbar';
+import {runMarkdownAction} from './applyToTextarea';
+import {isMacPlatform, shortcutAction} from '../../markdownShortcuts';
 
 export function EditorPanel({status, backLabel, onBack, loadingNote, loadError, errorRef, onRetryLoad, editor, folders, tab, onTab, titleRef,
   onTitle, onContent, onMove, onSave, onDelete, onCreateMissing, onKeepEditing, onUseSaved, onReviewSave}: {
@@ -16,6 +19,7 @@ export function EditorPanel({status, backLabel, onBack, loadingNote, loadError, 
   onMove: (target: string | null) => void; onSave: () => void; onDelete: () => void; onCreateMissing: () => void;
   onKeepEditing: () => void; onUseSaved: () => void; onReviewSave: () => void;
 }) {
+  const sourceRef = useRef<HTMLTextAreaElement>(null);
   const bytes = editor ? new TextEncoder().encode(editor.draft.content).length.toLocaleString() : '';
   // Read-only links to the saved version, from the note's own relations. Plain anchors open in a new tab, so they never pass the unsaved-changes guard.
   const saved = editor?.baseline && !editor.missing ? editor.baseline.body : undefined;
@@ -35,7 +39,7 @@ export function EditorPanel({status, backLabel, onBack, loadingNote, loadError, 
       <div className="location"><SelectField id="folder" label="Location" value={editor.folderId || ''} disabled={!editor.baseline || editor.busy || !!editor.pending || !!editor.conflict} onChange={e => onMove(e.target.value || null)}><option value="">Unfiled</option>{folders.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</SelectField><span>Ctrl / ⌘ S to save</span></div>
       {savedLinks.length > 0 && <nav className="saved-links" aria-label="Saved version">{savedLinks.map(link => <a key={link.rel} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</nav>}
       <div className="tabs"><Button aria-pressed={tab === 'edit'} onClick={() => onTab('edit')}>Edit</Button><Button aria-pressed={tab === 'preview'} onClick={() => onTab('preview')}>Preview</Button></div>
-      <div className={`writing tab-${tab}`}><div className="source"><TextArea id="content" label="Markdown" spellCheck value={editor.draft.content} onChange={e => onContent(e.target.value)} placeholder="Start writing here…"/></div><div className="preview"><h2>Preview</h2><Preview content={editor.draft.content}/></div></div>
+      <div className={`writing tab-${tab}`}><div className="source"><MarkdownToolbar onAction={action => sourceRef.current && runMarkdownAction(sourceRef.current, action)}/><TextArea ref={sourceRef} id="content" label="Markdown" spellCheck value={editor.draft.content} onChange={e => onContent(e.target.value)} placeholder="Start writing here…" onKeyDown={e => {const action = shortcutAction(e, isMacPlatform()); if (action) {e.preventDefault(); runMarkdownAction(e.currentTarget, action);}}}/></div><div className="preview"><h2>Preview</h2><Preview content={editor.draft.content}/></div></div>
       <footer><span>{bytes} bytes · Markdown</span>{editor.baseline && <Button className="danger" disabled={editor.busy || !!editor.pending || !!editor.conflict} onClick={onDelete}>Delete note</Button>}</footer>
     </>}
   </section>;
